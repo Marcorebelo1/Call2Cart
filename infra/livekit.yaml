@@ -1,4 +1,9 @@
-# Development-only LiveKit config. Keys must match .env.example.
+# Development-only LiveKit config (self-hosted, local).
+# NOTE: livekit-server does not interpolate env vars in this file, so the
+# dev key/secret live here by design — no secret manager, no templating.
+# They are LOCAL-DEV-ONLY credentials (never production) and MUST match
+# LIVEKIT_API_KEY / LIVEKIT_API_SECRET in the root .env.
+# If you change them here, update .env to match.
 port: 7880
 bind_addresses:
   - "0.0.0.0"

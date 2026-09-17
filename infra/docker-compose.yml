@@ -1,4 +1,6 @@
 # Mechanicall infra compose — foundation only.
+# Secrets/config live in the root .env (gitignored), loaded via env_file.
+# Template for a fresh clone: ../.env.example
 # Services needed now: postgres (+pgvector), livekit self-hosted.
 # Ollama is included COMMENTED so `docker compose up` stays fast until Phase 5.
 name: mechanicall
@@ -9,16 +11,14 @@ services:
     image: pgvector/pgvector:pg16
     container_name: mechanicall-postgres
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: mechanic
-      POSTGRES_PASSWORD: mechanic
-      POSTGRES_DB: mechanicall
+    env_file:
+      - ../.env
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mechanic -d mechanicall"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -47,13 +47,10 @@ services:
       dockerfile: Dockerfile
     container_name: mechanicall-backend
     restart: unless-stopped
+    env_file:
+      - ../.env
     ports:
       - "8000:8000"
-    environment:
-      # Inside compose network `localhost` = the backend container itself,
-      # so override the .env.example localhost URL with the service name.
-      DATABASE_URL: postgresql+psycopg://mechanic:mechanic@postgres:5432/mechanicall
-      BACKEND_PORT: 8000
     depends_on:
       postgres:
         condition: service_healthy
@@ -71,6 +68,10 @@ services:
       dockerfile: Dockerfile
     container_name: mechanicall-voice-agent
     restart: unless-stopped
+    env_file:
+      - ../.env
+    depends_on:
+      - livekit
   # Uncomment in Phase 5 (Ollama/Qwen). Commented now to keep Iteration 1 light.
   # ollama:
   #   image: ollama/ollama:latest

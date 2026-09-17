@@ -1,11 +1,17 @@
-import asyncio
+from livekit.agents import AgentServer, JobContext, cli
 
 
-async def main() -> None:
-    print("Mechanicall voice agent started.")
+server = AgentServer()
 
-    await asyncio.Event().wait()
+
+@server.rtc_session() #Real-Time Communication.
+async def entrypoint(ctx: JobContext) -> None:
+    print(f"Job received for room: {ctx.room.name}")
+
+    await ctx.connect()
+
+    print(f"Agent connected to room: {ctx.room.name}")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    cli.run_app(server)
