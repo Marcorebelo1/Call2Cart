@@ -1,0 +1,56 @@
+# Mechanicall infra compose — foundation only.
+# Services needed now: postgres (+pgvector), livekit self-hosted.
+# Ollama is included COMMENTED so `docker compose up` stays fast until Phase 5.
+name: mechanicall
+
+services:
+  postgres:
+    # pgvector image = plain Postgres + vector extension. Our RAG vectors live here later.
+    image: pgvector/pgvector:pg16
+    container_name: mechanicall-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mechanic
+      POSTGRES_PASSWORD: mechanic
+      POSTGRES_DB: mechanicall
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mechanic -d mechanicall"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  livekit:
+    # Realtime voice runtime (transport, rooms, turns, barge-in, future SIP).
+    # App code talks to it only via voice-agent/integrations/livekit/ (bridge).
+    image: livekit/livekit-server:v1.8
+    container_name: mechanicall-livekit
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    ports:
+      - "7880:7880"   # WebSocket signalling
+      - "7881:7881"   # RTC TCP
+      - "7882:7882/udp" # RTC UDP (audio)
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Uncomment in Phase 5 (Ollama/Qwen). Commented now to keep Iteration 1 light.
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: mechanicall-ollama
+  #   restart: unless-stopped
+  #   ports:
+  #     - "11434:11434"
+  #   volumes:
+  #     - ollama-data:/root/.ollama
+  #   # First run (later): docker exec mechanicall-ollama ollama pull qwen2.5:7b
+
+volumes:
+  pgdata:
+  # ollama-data:

@@ -1,0 +1,20 @@
+[project]
+name = "mechanicall-voice-agent"
+version = "0.1.0"
+description = "Mechanicall voice agent — provider contracts + LiveKit bridge (Iteration 1: contracts only)"
+requires-python = ">=3.11"
+dependencies = [
+  # LiveKit runtime only. Provider SDKs (faster-whisper, ollama, piper, deepgram,
+  # openai, elevenlabs) are added per-phase inside implementations/, never here at top level.
+  "livekit-agents>=1.0",
+  "livekit-api>=1.0",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
