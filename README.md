@@ -1,5 +1,13 @@
 # Mechanicall — AI Automotive Service Advisor
 
+
+
+docker compose -f infra/docker-compose.yml down
+docker compose -f infra/docker-compose.yml down
+
+python main.py
+
+
 Provider-agnostic realtime voice agent for automotive workshops.
 Full product/architecture vision: see `PROJECT_CONTEXT.md` (single source of truth).
 
