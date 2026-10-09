@@ -1,9 +1,11 @@
+import '@/global.css';
+
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
-import AppTabs from '@/components/app-tabs';
+import AppTabs from '@/components/tabNavigation/app-tabs';
 
 SplashScreen.preventAutoHideAsync();
 
