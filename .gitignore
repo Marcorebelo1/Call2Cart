@@ -1,31 +1,43 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-.env
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
-# Alembic
-alembic/versions/*.py
-!alembic/versions/.gitkeep
-
-# Node / Next.js (Phase 15)
+# dependencies
 node_modules/
-.next/
-out/
-.next-env.d.ts
 
-# Docker / local data (never commit DB data or keys)
-pgdata/
-ollama-data/
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
 
-# OS / editors
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
 .DS_Store
-Thumbs.db
-.vscode/
-.idea/
-*.swp
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+example
+
+# generated native folders
+/ios
+/android

@@ -1,53 +1,56 @@
-# Mechanicall — AI Automotive Service Advisor
+# Welcome to your Expo app 👋
 
+This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## Get started
 
-docker compose -f infra/docker-compose.yml down
-docker compose -f infra/docker-compose.yml down
+1. Install dependencies
 
-python main.py
+   ```bash
+   npm install
+   ```
 
+2. Start the app
 
-Provider-agnostic realtime voice agent for automotive workshops.
-Full product/architecture vision: see `PROJECT_CONTEXT.md` (single source of truth).
+   ```bash
+   npx expo start
+   ```
 
-## Iteration 1 — foundation only (this commit)
+In the output, you'll find options to open the app in a
 
-Lean skeleton to push to GitHub. No STT/LLM/TTS logic yet.
+- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
+- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
+- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
+- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
 
-```text
-backend/      FastAPI skeleton (GET /health)
-voice-agent/  App-owned provider Protocols + LiveKit bridge placeholder
-frontend/     Placeholder (full Next.js comes in dashboard phase)
-infra/        LiveKit self-hosted dev config
-docker-compose.yml  postgres+pgvector + livekit (+ ollama commented for later)
+You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+
+## Get a fresh project
+
+When you're ready, run:
+
+```bash
+npm run reset-project
 ```
 
-## Quickstart (Windows + Docker Desktop + WSL2)
+This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
 
-```powershell
-Copy-Item .env.example .env
-docker compose -f infra/docker-compose.yml up postgres livekit -d
-docker compose -f infra/docker-compose.yml ps
-```
+### Other setup steps
 
-Backend health (without Docker, for learning):
+- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
+- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
+- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
 
-```powershell
-cd backend
-python -m venv .venv; .\.venv\Scripts\Activate.ps1
-pip install -e .[dev]
-uvicorn app.main:app --reload --port 8000
-# -> http://localhost:8000/health  {"status":"ok"}
-```
+## Learn more
 
-## What goes where (Option B)
+To learn more about developing your project with Expo, look at the following resources:
 
-```text
-backend/app/            domain + API (never imports livekit.* or provider SDKs)
-voice-agent/agent/      provider contracts (Protocols) + pipeline skeleton
-voice-agent/integrations/livekit/  ONLY place allowed to import livekit.agents.*
-infra/                  docker + livekit.yaml (dev keys only)
-```
+- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
+- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
 
-Next iterations: one STT provider, one LLM provider, one TTS provider — each behind the contracts.
+## Join the community
+
+Join our community of developers creating universal apps.
+
+- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
+- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
