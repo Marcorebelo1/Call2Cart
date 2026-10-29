@@ -1,11 +1,9 @@
 import '@/global.css';
 
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
-
-import AppTabs from '@/components/tabNavigation/app-tabs';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -17,7 +15,10 @@ export default function TabLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AppTabs />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="call" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+      </Stack>
     </ThemeProvider>
   );
 }

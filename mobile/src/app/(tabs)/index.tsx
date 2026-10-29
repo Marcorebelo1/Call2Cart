@@ -55,7 +55,11 @@ export default function HomeScreen() {
           </View>
 
           <View style={styles.actions}>
-            <View style={styles.action}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Iniciar chamada de demonstração"
+              onPress={() => router.push('/call')}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
               <FrostedSurface style={styles.callSurface}>
                 <View style={[styles.iconCircle, { backgroundColor: colors.iconSurface }]}>
                   <SymbolView name={{ ios: 'phone', android: 'call', web: 'call' }} size={24 * fontScale} tintColor={colors.text} accessible={false} />
@@ -68,7 +72,7 @@ export default function HomeScreen() {
                   <SymbolView name={{ ios: 'arrow.up.right', android: 'north_east', web: 'north_east' }} size={22 * fontScale} tintColor={colors.text} accessible={false} />
                 </View>
               </FrostedSurface>
-            </View>
+            </Pressable>
 
             <Pressable
               accessibilityRole="link"

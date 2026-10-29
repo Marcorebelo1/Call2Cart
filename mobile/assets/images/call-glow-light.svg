@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="320" viewBox="0 0 440 320">
+  <defs>
+    <radialGradient id="peach"><stop stop-color="#F3BA8A" stop-opacity=".8"/><stop offset="1" stop-color="#F3BA8A" stop-opacity="0"/></radialGradient>
+    <radialGradient id="lilac"><stop stop-color="#A49EDB" stop-opacity=".75"/><stop offset="1" stop-color="#A49EDB" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="160" cy="145" rx="155" ry="135" fill="url(#peach)"/>
+  <ellipse cx="285" cy="170" rx="150" ry="140" fill="url(#lilac)"/>
+</svg>
