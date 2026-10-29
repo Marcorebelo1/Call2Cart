@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="1000" viewBox="0 0 480 1000">
+  <defs>
+    <radialGradient id="sky"><stop stop-color="#42677E" stop-opacity=".4"/><stop offset="1" stop-color="#42677E" stop-opacity="0"/></radialGradient>
+    <radialGradient id="lilac"><stop stop-color="#625E8C" stop-opacity=".33"/><stop offset="1" stop-color="#625E8C" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="480" height="1000" fill="#101C28"/>
+  <ellipse cx="105" cy="240" rx="270" ry="315" fill="url(#sky)"/>
+  <ellipse cx="385" cy="710" rx="260" ry="325" fill="url(#lilac)"/>
+</svg>

@@ -17,7 +17,7 @@ export default function TabLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="call" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+        <Stack.Screen name="call" options={{ presentation: 'card', animation: 'fade_from_bottom', gestureEnabled: false }} />
       </Stack>
     </ThemeProvider>
   );

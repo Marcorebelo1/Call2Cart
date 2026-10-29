@@ -1,4 +1,5 @@
 import { NativeTabs } from 'expo-router/native-tabs';
+import { router } from 'expo-router';
 import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
@@ -18,6 +19,16 @@ export default function AppTabs() {
           src={require('@/assets/images/tabIcons/home.png')}
           renderingMode="template"
         />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="call-action" disabled listeners={{ tabPress: () => router.push('/call') }}>
+        <NativeTabs.Trigger.Label>Chamada</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="phone.fill" md="call" />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="summary">
+        <NativeTabs.Trigger.Label>Resumo</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="doc.text" md="description" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="history">

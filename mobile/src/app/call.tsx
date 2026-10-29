@@ -30,8 +30,7 @@ export default function CallScreen() {
   }, []);
 
   function endCall() {
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
+    router.replace('/summary');
   }
 
   return (
@@ -111,7 +110,7 @@ export default function CallScreen() {
               </View>
               <ThemedText style={[styles.controlLabel, text]}>Altifalante</ThemedText>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Terminar demonstração e voltar à Home" onPress={endCall} style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Terminar demonstração e ver resumo" onPress={endCall} style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
               <View style={[styles.controlIcon, styles.endIcon]}>
                 <SymbolView name={{ ios: 'phone.down.fill', android: 'call_end', web: 'call_end' }} size={27} tintColor="#FFFFFF" />
               </View>

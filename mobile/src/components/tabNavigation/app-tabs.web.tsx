@@ -6,6 +6,7 @@ import {
   TabTriggerSlotProps,
   TabListProps,
 } from 'expo-router/ui';
+import { router } from 'expo-router';
 import { type ComponentProps } from 'react';
 import { Pressable, View, StyleSheet } from 'react-native';
 
@@ -22,6 +23,14 @@ export default function AppTabs() {
         <CustomTabList>
           <TabTrigger name="home" href="/" asChild>
             <TabButton>Home</TabButton>
+          </TabTrigger>
+          <Pressable accessibilityRole="button" accessibilityLabel="Iniciar chamada" onPress={() => router.push('/call')} style={({ pressed }) => pressed && styles.pressed}>
+            <ThemedView type="backgroundSelected" style={styles.tabButtonView}>
+              <ThemedText type="small" themeColor="text">Chamada</ThemedText>
+            </ThemedView>
+          </Pressable>
+          <TabTrigger name="summary" href="/summary" asChild>
+            <TabButton>Resumo</TabButton>
           </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
             <TabButton>Histórico</TabButton>

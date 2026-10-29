@@ -87,6 +87,19 @@ export default function HomeScreen() {
                 <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={18 * fontScale} tintColor={colors.secondary} accessible={false} />
               </FrostedSurface>
             </Pressable>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Ver resumo da última sessão"
+              onPress={() => router.push('/summary')}
+              onFocus={() => setFocusedAction('summary')}
+              onBlur={() => setFocusedAction(null)}
+              style={({ pressed }) => [styles.action, focusedAction === 'summary' && focusStyle, pressed && styles.pressed]}>
+              <FrostedSurface style={styles.historySurface}>
+                <SymbolView name={{ ios: 'doc.text', android: 'description', web: 'description' }} size={22 * fontScale} tintColor={colors.text} accessible={false} />
+                <ThemedText style={[styles.historyTitle, text]}>Última sessão</ThemedText>
+                <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={18 * fontScale} tintColor={colors.secondary} accessible={false} />
+              </FrostedSurface>
+            </Pressable>
           </View>
 
           {/* <View style={styles.notes}>
