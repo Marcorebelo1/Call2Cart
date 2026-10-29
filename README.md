@@ -1,34 +1,51 @@
 # Mechanicall
 
-A university project built with Expo SDK 57, React Native, and TypeScript.
-The current foundation contains minimal Home and History placeholders. Voice
-conversations and backend integration are planned for future development.
+University project for an AI voice receptionist for an automotive workshop.
 
-## Development
+## Repository structure
+
+```text
+MechaniCall/
+  mobile/   Expo application (SDK 58, React Native, TypeScript, Uniwind)
+  backend/  Reserved for the backend; currently empty
+```
+
+The Git repository is kept at this root. The mobile application has its own
+package.json, lockfile, dependencies, Expo configuration, and Metro configuration.
+The backend directory is intentionally empty; Git does not track it until files
+are added.
+
+## Run the mobile application
 
 ```bash
+cd mobile
 npm ci
 npm start
 ```
 
-Open the project in an Expo Go version compatible with SDK 57. Use `npm run android`,
-`npm run ios`, or `npm run web` to start for a specific platform.
+Use an Expo Go version compatible with SDK 58. See mobile/README.md for the
+available scripts, checks, and source structure.
 
-## Validation
+## Validate
+
+From mobile/:
 
 ```bash
 npm run lint
 npx tsc --noEmit
+npx expo install --check
+npx expo-doctor
 ```
 
-## Structure
+## Fresh project origin
 
-- `src/app/`: Expo Router screens and root layout.
-- `src/components/app-tabs.tsx`: native iOS/Android tabs, with system navigation appearance.
-- `src/components/app-tabs.web.tsx`: the web tab implementation.
-- `src/components/`: reusable themed components, external links, and collapsible content.
-- `src/constants/` and `src/hooks/`: light/dark themes, spacing, fonts, and theme hooks.
-- `assets/`: application icons, splash assets, and tab icons.
+The mobile foundation was generated with the official command below, followed
+by a fresh dependency installation and the reapplication of the existing
+Home/History placeholders, native tabs, themes, and Uniwind integration:
 
-Add screens and features incrementally. Install packages through `npx expo install`
-to resolve versions compatible with this SDK.
+```bash
+npx create-expo-app@latest mobile --template default@sdk-58 --no-install --yes
+```
+
+It uses the SDK 58 native-tabs API and retains the native iOS appearance.
+No backend features have been implemented.
