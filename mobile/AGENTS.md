@@ -29,6 +29,12 @@ Run lint and typecheck before declaring any task done.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
+## Styling
+
+- Use React Native `StyleSheet.create` and `style` props for new screens and components. Keep theme colors in `src/constants/theme.ts` and use the existing theme hooks.
+- Preserve the template's existing components and styles. Keep the current Home design and accessibility behavior when refactoring.
+- `src/global.css` contains web font variables only. Uniwind, Tailwind, and utility `className` styling are not used in this project.
+
 ## Building with EAS
 
 Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
