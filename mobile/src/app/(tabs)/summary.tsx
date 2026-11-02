@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/theme/themed-text';
 import { FrostedSurface } from '@/components/ui/frosted-surface';
 import { HomeColors } from '@/constants/home-theme';
 import { AgentResult } from '@/components/agent-result';
+import { SpeechControls } from '@/components/speech-controls';
 import { useAgentSession } from '@/hooks/agent-session';
 
 import { demoSessions, sessionDate, sessionTime } from './history';
@@ -26,7 +27,7 @@ export default function SummaryScreen() {
             <ThemedText accessibilityRole="header" style={[styles.title, text]}>Último pedido</ThemedText>
             {query.status === 'processing'
               ? <ThemedText style={[styles.body, secondary]}>A processar. Volta à Chamada para acompanhar o pedido.</ThemedText>
-              : <AgentResult />}
+              : <><SpeechControls /><AgentResult /></>}
           </View> : !session ? <View style={styles.heading}>
             <ThemedText accessibilityRole="header" style={[styles.title, text]}>Ainda não há sessões</ThemedText>
             <ThemedText style={[styles.body, secondary]}>O resumo da última chamada vai aparecer aqui.</ThemedText>

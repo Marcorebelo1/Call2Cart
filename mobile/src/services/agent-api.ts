@@ -30,7 +30,7 @@ const errors: Record<number, string> = {
   504: 'O agente excedeu o tempo disponível. Consulta o registo no PC.',
 };
 
-async function checkBackend(base: string): Promise<void> {
+export async function checkBackend(base: string): Promise<void> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {

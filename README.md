@@ -325,7 +325,7 @@ Se o processo for terminado à força, o relato conserva os eventos já gravados
 
 Fase 0 validada no iPhone. A cadeia MCP passou o smoke test com `example.com` e a navegação/leitura inicial no Continente usando o cliente separado em `mcp_client/`.
 
-LLM inicial escolhido pelo utilizador: `qwen3:8b`, executado localmente através do Ollama. Foram validados Tool Calling simples, leitura e uma pesquisa real no Continente. Antes de alargar permissões, avaliar outras pesquisas e os casos de bloqueio/ausência de resultados. O agente já recebe texto por FastAPI; o mobile envia pedidos e mostra respostas reais. O percurso textual foi confirmado no iPhone; voz e operações de carrinho continuam pendentes. Consulta o [AGENTS.md](AGENTS.md) para o guia, limites e decisões do projeto.
+LLM inicial escolhido pelo utilizador: `qwen3:8b`, executado localmente através do Ollama. Foram validados Tool Calling simples, leitura e uma pesquisa real no Continente. Antes de alargar permissões, avaliar outras pesquisas e os casos de bloqueio/ausência de resultados. O agente já recebe texto por FastAPI; o mobile envia pedidos e mostra respostas reais. O percurso textual foi confirmado no iPhone; TTS foi validado no iPhone, incluindo silenciar, parar e voltar a ouvir; STT com gravação no Expo Go e transcrição local está implementado, pendente de validação no iPhone; operações de carrinho continuam pendentes. Consulta o [AGENTS.md](AGENTS.md) para o guia, limites e decisões do projeto.
 
 
 ### Se a app devolver 404
@@ -343,4 +343,119 @@ Introduz na app o mesmo token de `CALL2CART_API_TOKEN` no ficheiro. Um token inc
 
 Antes de cada pedido ao agente, a app verifica `GET /health`, sem token, com timeout de 5 segundos. Se falhar, mostra um erro e não envia `POST /agent/query`. Após a verificação, a resposta do agente mantém o timeout de 7 minutos. Se o backend cair depois da verificação inicial, ainda pode haver uma espera maior. Não existe repetição automática.
 
-Validado com sete testes do cliente HTTP, incluindo timeout simulado da verificação inicial. A nova espera de 5 segundos ainda precisa de confirmação no iPhone.
+Validado com sete testes do cliente HTTP, incluindo timeout simulado da verificação inicial. O utilizador confirmou no iPhone que o erro aparece rapidamente com o backend desligado.
+
+### Leitura da resposta (TTS)
+
+A app usa `expo-speech ~58.0.3`, compatível com o SDK 58 e incluído no Expo Go. A instalação foi feita com `npx expo install expo-speech`. Não é necessário alterar o backend nem pedir acesso ao microfone nesta etapa. Se obtiveres o código noutro ambiente, executa `npm ci` em `mobile/` e reinicia o Expo.
+
+Uma resposta HTTP concluída inicia uma leitura em português (`pt-PT`). A voz concreta depende das vozes disponíveis no dispositivo. O texto destinado à voz omite Markdown e URLs; a resposta original continua intacta no ecrã e no registo do agente. Mensagens de erro HTTP não são lidas automaticamente. Um erro TTS mostra uma mensagem própria, sem alterar o resultado do agente.
+
+- **Silenciar:** interrompe a leitura atual e desativa a leitura automática das próximas respostas. **Ativar som** permite as próximas leituras; não retoma a resposta interrompida.
+- **Parar leitura:** interrompe apenas a leitura atual. A próxima resposta continua a ser lida automaticamente, se o som estiver ativo.
+- **Ouvir resposta:** volta a ler a última resposta desde o início, na Chamada ou no Resumo. Está indisponível enquanto há leitura ou quando o som está silenciado.
+- **Terminar**, um novo pedido ou colocar a app em segundo plano interrompem a voz. Regressar à app ou abrir o Resumo não reinicia a leitura.
+
+No iPhone físico, desativa o modo silencioso e confirma o volume: esta limitação é descrita na [documentação do Expo Speech para SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/speech/). Não foi implementada seleção de saída de áudio. A captação de voz é descrita na secção STT abaixo.
+
+Código: `hooks/use-agent-speech.ts` gere a leitura, callbacks e interrupções; `services/speech-text.ts` prepara o texto; `components/speech-controls.tsx` apresenta os controlos. O contexto `agent-session.tsx` inicia a leitura após receber a resposta, evitando repetições causadas pela navegação. Cada leitura tem um identificador interno para ignorar callbacks antigos após ser interrompida.
+
+Teste manual no iPhone — leitura, silenciar, parar e voltar a ouvir **confirmados pelo utilizador**. A sequência abaixo permite repetir a validação; interrupção por segundo plano e Terminar não foram confirmadas separadamente:
+
+1. Recarrega a app, desativa o modo silencioso e envia o pedido de exemplo. Confirma que a resposta aparece e é lida em português.
+2. Durante a leitura, toca em **Parar leitura**. Confirma que a voz para e o texto permanece. Usa **Ouvir resposta** para a repetir.
+3. Toca em **Silenciar** durante uma leitura e envia outro pedido. Confirma que há resposta em texto sem voz. Toca em **Ativar som**, depois **Ouvir resposta**.
+4. Durante a leitura, termina a Chamada: a voz deve parar e o Resumo deve conservar a resposta e o `run_id`. Confirma que podes ouvir novamente no Resumo.
+5. Coloca a app em segundo plano durante a leitura: deve parar e não retomar sozinha ao regressar.
+
+Verificações sem dispositivo, a partir de `mobile/`:
+
+```powershell
+npm run lint
+npx tsc --noEmit
+node --test tests/agent-api.test.cjs tests/speech-text.test.cjs
+```
+
+Os testes da preparação de texto verificam preservação de nomes, quantidades e preços, e remoção de Markdown/URLs. Não validam reprodução nativa, qualidade da voz nem interrupções no iPhone.
+
+Validação deste incremento TTS em 2 de novembro de 2026: lint e TypeScript passaram, os dez testes do cliente HTTP e preparação do texto passaram, e a exportação do bundle iOS com Hermes passou. O utilizador confirmou no iPhone o som e os controlos de silenciar, parar e voltar a ouvir. Interrupção por segundo plano e Terminar não foram confirmadas separadamente.
+
+
+### Pedido por voz: gravar, transcrever e rever (STT)
+
+Este incremento mantém o Expo Go: `expo-audio` grava no iPhone e `expo-file-system` envia/apaga o ficheiro temporário. O FastAPI transcreve localmente com `faster-whisper` (versão instalada: 1.2.1), modelo multilingue `base`, CPU e `int8`, fixando a língua em português. Não usa reconhecimento nativo adicional, development build, conta Apple Developer ou uma API cloud paga. Referências: [Expo Audio SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/audio/), [upload de ficheiros Expo](https://docs.expo.dev/versions/v58.0.0/sdk/filesystem/), [faster-whisper](https://github.com/SYSTRAN/faster-whisper).
+
+Preparação no PC, a partir de `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m speech.transcribe --download-model
+```
+
+Ambos foram executados neste PC. O modelo fica em `backend/.models/`, ignorado pelo Git. O download requer Internet; os pedidos de transcrição usam apenas o modelo já descarregado e não iniciam downloads. O carregamento é feito na primeira transcrição e o modelo é reutilizado enquanto o backend estiver ativo. Não é necessário iniciar o Ollama para transcrever; só para enviar o pedido ao agente depois.
+
+Para carregar a nova rota, termina o backend antigo com `Ctrl+C` e inicia-o a partir de `backend/`:
+
+```powershell
+Remove-Item Env:CALL2CART_API_TOKEN -ErrorAction SilentlyContinue
+.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 1 --env-file .env
+```
+
+Mantém `CALL2CART_API_TOKEN` no `backend/.env`. Reinicia também o servidor Expo, a partir de `mobile/`, com `npm start -- --clear`. Num ambiente novo executa primeiro `npm ci`. Os módulos de gravação e ficheiros estão incluídos no Expo Go; o texto personalizado da permissão em `app.json` só se aplica a builds próprias, e no Expo Go a permissão é atribuída ao próprio Expo Go.
+
+Fluxo no iPhone:
+
+1. Abre Chamada, confirma o endereço do PC e o token, depois toca em **Falar**. A app verifica `/health`, pára a voz do assistente e pede permissão de microfone.
+2. Fala o pedido e toca em **Parar e transcrever**. Ao atingir 30 segundos, a gravação termina e a transcrição inicia automaticamente. A app apresenta **A gravar** e **A transcrever no PC**.
+3. O texto devolvido substitui o campo do pedido, com **Revê a transcrição**. Não chama o agente, não pesquisa produtos e não lê automaticamente o rascunho.
+4. Revê ou corrige o texto. Só o botão **Enviar pedido** chama `/agent/query`. O fluxo de resposta e TTS já existente mantém-se.
+5. **Cancelar** descarta o resultado e mantém o pedido anterior. Colocar a app em segundo plano também cancela a captura/transcrição; não há gravação em background. Negação de permissão ou erro mantém a alternativa textual.
+
+O novo `POST /speech/transcribe` exige o mesmo Bearer token. O corpo é áudio binário direto, não JSON/base64/multipart. A app envia M4A/AAC com `Content-Type: audio/mp4`. O backend aceita também WAV e MP3 e devolve `{"text":"Pedido transcrito."}`. Não cria `run_id` nem artefactos do agente para esta operação; o `run_id` só aparece depois de enviares o texto ao agente.
+
+Limites: 30 segundos na app (31 no backend para tolerar o fecho do ficheiro), 2 MB por upload, 15 segundos para receber o corpo e 120 segundos para aguardar a transcrição. A app espera até 140 segundos pelo upload/resposta. Existe uma transcrição de cada vez por processo; pedidos concorrentes recebem 409. Cancelar ou atingir o timeout HTTP não termina à força a inferência Python já iniciada; o backend mantém-se ocupado até ela terminar. Não existe repetição automática.
+
+Erros: 401 token inválido; 404 backend antigo; 408 upload demasiado lento; 413 áudio demasiado grande; 415 formato não aceite; 422 áudio inválido, duração fora do limite ou ausência de fala; 503 token/modelo não preparado; 502 falha interna; 504 timeout. A transcrição é um rascunho e pode conter erros, mesmo com resposta HTTP 200. Acima de 500 caracteres, a app exige encurtar o texto antes de enviar ao agente.
+
+Privacidade: o backend recebe e descodifica áudio em memória, sem guardar gravações ou transcrições em disco/logs. O modelo permanece em disco. A app apaga o ficheiro temporário após sucesso, erro ou cancelamento no fluxo normal; se o processo for terminado à força, podem ficar ficheiros na cache do Expo Go até à limpeza do sistema. Não são guardados no histórico.
+
+Código: `backend/speech/transcribe.py` carrega o modelo e faz a transcrição; `backend/api/speech.py` trata HTTP, autorização, limites e concorrência; `mobile/src/services/speech-api.ts` envia o ficheiro; `mobile/src/hooks/use-voice-input.ts` gere microfone, cancelamento, limpeza e rascunho; `mobile/src/components/voice-input.tsx` apresenta os controlos. O hook não chama a função de envio ao agente.
+
+Verificações executadas em 2 de novembro de 2026:
+
+- `pip check`: sem incompatibilidades; o primeiro `pip install -e .` encontrou um ficheiro bloqueado pelo Windows, e uma segunda instalação do pacote local com `--no-deps` concluiu depois de as dependências já estarem instaladas.
+- 27 testes Python: os 19 anteriores mais oito de STT, incluindo HTTP autenticado, concorrência, limites, erros, descodificação e ausência de chamada ao agente. A inferência é simulada nestes testes.
+- 15 testes do mobile: os dez anteriores mais cinco para o cliente de upload/transcrição.
+- Lint, TypeScript e exportação do bundle iOS com Hermes passaram.
+- Inferência real via HTTP com o modelo `base`, sem Qwen: WAV sintético devolveu 200 em 1,69 s; a mesma frase em M4A/AAC devolveu 200 em 1,41 s. Dois segundos de silêncio devolveram 422 em 0,04 s. O servidor temporário foi encerrado.
+- A voz Windows disponível para gerar a frase é inglesa: a transcrição portuguesa teve erros claros. Isto valida a cadeia técnica e os formatos, não a qualidade com fala humana portuguesa.
+
+O teste físico deste incremento STT no iPhone continua **pendente**. Validar: fala portuguesa → texto correto e editável, nenhuma execução antes de Enviar, permissão recusada, silêncio, cancelamento, limite de 30 s, backend desligado e TTS após enviar o pedido validado. O modelo pode precisar de ajuste depois destes resultados; não foi prometida precisão da transcrição.
+
+Comandos dos testes, a partir de cada pasta:
+
+```powershell
+# backend/
+.\.venv\Scripts\python.exe -m unittest tests.test_speech_api tests.test_agent_api tests.test_search_policy -v
+
+# mobile/
+npm run lint
+npx tsc --noEmit
+node --test tests/agent-api.test.cjs tests/speech-text.test.cjs tests/speech-api.test.cjs
+```
+
+### Correção do arranque do microfone no iOS
+
+O primeiro teste STT no iPhone falhou imediatamente com «Não foi possível iniciar o microfone». Faltava `playsInSilentMode: true` ao ativar `allowsRecording`: a validação nativa instalada em `expo-audio/ios/AudioUtils.swift` recusa essa combinação quando `playsInSilentMode` está a false, o valor por defeito. A opção foi acrescentada na preparação da gravação.
+
+Foi criado um teste que executa o hook com as APIs nativas simuladas, incluindo a restrição real do iOS: falhou antes da correção com a mesma mensagem e passou depois. Os 17 testes mobile passaram. Estes testes não substituem a confirmação física no iPhone. Para repetir: `node --test tests/voice-input.test.cjs tests/agent-api.test.cjs tests/speech-api.test.cjs tests/speech-text.test.cjs`.
+
+### Diagnóstico da preparação do microfone
+
+Após a correção do modo de áudio, o utilizador reportou bloqueio em «A preparar o microfone» no iPhone. A etapa nativa responsável ainda não foi identificada. O ecrã passou a indicar ligação ao PC, paragem do TTS, permissão, ativação da sessão áudio, preparação do gravador e início da gravação. Cada espera de preparação tem limite: 6 s para a ligação, 45 s para o diálogo de permissão e 8 s por chamada nativa. A limpeza também tem limites de espera.
+
+Timeouts nativos pedem recarregar a app e bloqueiam novas gravações nessa instância, porque o timeout JavaScript não cancela à força a operação nativa. A entrada textual mantém-se disponível. Testes simulam chamadas sem resposta no TTS, permissão, modo de áudio e preparação do gravador; falharam antes da alteração e passaram depois. A reprodução e a resolução no iPhone continuam pendentes do próximo teste com a etapa detalhada.
+
+O teste seguinte no iPhone identificou rejeição em `prepareToRecordAsync`, e não um timeout: a app chegava a «A preparar o gravador do iPhone». Foi retirado o formato personalizado (16 kHz, mono, 64 kbps), voltando ao `RecordingPresets.HIGH_QUALITY` sem alterações, como na cópia anterior; o backend já converte para 16 kHz. Esta é uma hipótese de compatibilidade por confirmar no dispositivo. A app passou também a conservar a mensagem nativa de preparação em vez de a substituir por um erro genérico. O teste desta preservação falhou antes e passou depois. Os 22 testes mobile passaram.
+
+**Confirmação do utilizador em 2 de novembro de 2026:** depois de voltar ao preset `HIGH_QUALITY` sem personalização, a funcionalidade passou a funcionar no iPhone. A alteração resolveu a falha reportada na preparação do gravador. Mantém-se a conversão para 16 kHz no backend; qualidade da transcrição e todos os casos de cancelamento/interrupção não foram avaliados individualmente nesta confirmação.

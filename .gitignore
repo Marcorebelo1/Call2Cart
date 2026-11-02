@@ -37,6 +37,7 @@ yarn-error.*
 
 # Python
 .venv/
+.models/
 __pycache__/
 *.py[cod]
 *.egg-info/

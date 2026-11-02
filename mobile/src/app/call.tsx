@@ -9,17 +9,23 @@ import { FrostedSurface } from '@/components/ui/frosted-surface';
 import { HomeColors } from '@/constants/home-theme';
 import { useAgentSession } from '@/hooks/agent-session';
 import { AgentResult } from '@/components/agent-result';
+import { SpeechControls } from '@/components/speech-controls';
+import { VoiceInput } from '@/components/voice-input';
+import { useVoiceInput } from '@/hooks/use-voice-input';
 
 export default function CallScreen() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = HomeColors[scheme];
-  const { address, setAddress, token, setToken, text: request, setText, query, send } = useAgentSession();
+  const { address, setAddress, token, setToken, text: request, setText, query, send, speech } = useAgentSession();
   const processing = query.status === 'processing';
+  const voice = useVoiceInput(address, token, setText, speech.stop);
+  const inputLocked = processing || voice.busy;
   const text = { color: colors.text };
   const secondary = { color: colors.secondary };
   const inputStyle = [styles.input, text, { backgroundColor: colors.opaqueSurface, borderColor: colors.edge }];
 
   function endCall() {
+    speech.stop();
     router.replace('/summary');
   }
 
@@ -37,7 +43,7 @@ export default function CallScreen() {
           <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
             <View style={styles.header}>
               <ThemedText style={[styles.brand, text]}>Call2Cart</ThemedText>
-              <ThemedText style={[styles.modeLabel, secondary]}>Pedido por texto</ThemedText>
+              <ThemedText style={[styles.modeLabel, secondary]}>Voz ou texto</ThemedText>
             </View>
             <View style={styles.content}>
             <View style={styles.identity}>
@@ -55,7 +61,7 @@ export default function CallScreen() {
               </View>
               <ThemedText accessibilityRole="header" style={[styles.title, text]}>O teu assistente</ThemedText>
               <ThemedText accessibilityLiveRegion="polite" style={[styles.subtitle, secondary]}>
-                {processing ? 'A processar' : query.status === 'completed' ? 'Concluído' : query.status === 'error' ? 'Erro' : 'Escreve o teu pedido'}
+                {voice.busy ? 'A preparar o teu pedido por voz' : processing ? 'A processar' : query.status === 'completed' ? 'Concluído' : query.status === 'error' ? 'Erro' : 'Fala ou escreve o teu pedido'}
               </ThemedText>
             </View>
 
@@ -64,31 +70,33 @@ export default function CallScreen() {
               <ThemedText style={text}>Endereço do backend</ThemedText>
               <TextInput accessibilityLabel="Endereço do backend" value={address} onChangeText={setAddress}
                 placeholder="http://192.168.68.104:8000" placeholderTextColor={colors.secondary}
-                autoCapitalize="none" autoCorrect={false} keyboardType="url" editable={!processing} style={inputStyle} />
+                autoCapitalize="none" autoCorrect={false} keyboardType="url" editable={!inputLocked} style={inputStyle} />
               <ThemedText style={text}>Token de acesso</ThemedText>
               <TextInput accessibilityLabel="Token de acesso ao backend" value={token} onChangeText={setToken}
                 placeholder="Token configurado no PC" placeholderTextColor={colors.secondary}
                 autoCapitalize="none" autoCorrect={false} secureTextEntry textContentType="none"
-                editable={!processing} style={inputStyle} />
+                editable={!inputLocked} style={inputStyle} />
               <ThemedText style={[styles.disclaimer, secondary]}>IP e token ficam apenas na memória da app. Usa a mesma rede Wi-Fi confiável do PC.</ThemedText>
               <ThemedText style={[styles.sectionLabel, secondary]}>O TEU PEDIDO</ThemedText>
+              <VoiceInput voice={voice} disabled={processing} />
               <TextInput accessibilityLabel="Pedido ao agente" value={request} onChangeText={setText}
                 placeholder="Procura leite meio-gordo e mostra duas opções com preço e link."
-                placeholderTextColor={colors.secondary} multiline maxLength={500} editable={!processing}
+                placeholderTextColor={colors.secondary} multiline maxLength={500} editable={!inputLocked}
                 style={[...inputStyle, styles.requestInput]} />
               <ThemedText style={[styles.disclaimer, secondary]}>{request.length}/500 · Apenas leitura e pesquisa. Sem alterações ao carrinho.</ThemedText>
               <Pressable accessibilityRole="button" accessibilityLabel="Enviar pedido ao agente"
-                disabled={processing || !request.trim() || !address.trim() || !token.trim()}
-                accessibilityState={{ disabled: processing || !request.trim() || !address.trim() || !token.trim(), busy: processing }}
+                disabled={inputLocked || request.length > 500 || !request.trim() || !address.trim() || !token.trim()}
+                accessibilityState={{ disabled: inputLocked || request.length > 500 || !request.trim() || !address.trim() || !token.trim(), busy: processing }}
                 onPress={() => { Keyboard.dismiss(); void send(); }}
                 style={({ pressed }) => [styles.send, { backgroundColor: colors.text },
-                  (processing || !request.trim() || !address.trim() || !token.trim()) && styles.disabled, pressed && styles.pressed]}>
+                  (inputLocked || request.length > 500 || !request.trim() || !address.trim() || !token.trim()) && styles.disabled, pressed && styles.pressed]}>
                 <ThemedText style={{ color: colors.background }}>{processing ? 'A processar…' : 'Enviar pedido'}</ThemedText>
               </Pressable>
               {processing && <View style={styles.processing}>
                 <ActivityIndicator color={colors.text} />
                 <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>À espera da resposta do backend. Pode demorar vários minutos. Ainda não há progresso por etapas.</ThemedText>
               </View>}
+              <SpeechControls disabled={voice.busy} />
               <AgentResult />
             </View>
             </View>
@@ -96,7 +104,7 @@ export default function CallScreen() {
 
           <View style={styles.footer}>
             <FrostedSurface style={styles.controls}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Terminar e ver resumo" disabled={processing} accessibilityState={{ disabled: processing }} onPress={endCall} style={({ pressed }) => [styles.control, processing && styles.disabled, pressed && styles.pressed]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Terminar e ver resumo" disabled={inputLocked} accessibilityState={{ disabled: inputLocked }} onPress={endCall} style={({ pressed }) => [styles.control, inputLocked && styles.disabled, pressed && styles.pressed]}>
                 <View style={[styles.controlIcon, styles.endIcon]}>
                   <SymbolView name={{ ios: 'phone.down.fill', android: 'call_end', web: 'call_end' }} size={27} tintColor="#FFFFFF" />
                 </View>

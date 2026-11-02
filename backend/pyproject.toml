@@ -12,8 +12,9 @@ dependencies = [
     "uvicorn==0.47.0",
     "mcp>=2.3.0,<3",
     "fastmcp==4.1.5",
+    "faster-whisper>=1.2,<2",
 ]
 
 [tool.setuptools.packages.find]
-include = ["api*", "mcp_client*", "mcp_server*", "llm*", "agent*"]
+include = ["api*", "mcp_client*", "mcp_server*", "llm*", "agent*", "speech*"]
 
