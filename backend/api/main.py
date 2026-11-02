@@ -1,6 +1,21 @@
+import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="Call2Cart", version="0.1.0")
+from api.agent import router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    # Uma única tarefa de browser por processo do backend.
+    app.state.agent_lock = asyncio.Lock()
+    yield
+
+
+app = FastAPI(title="Call2Cart", version="0.1.0", lifespan=lifespan)
+app.include_router(router)
 
 
 @app.get("/health")

@@ -40,6 +40,6 @@ if __name__ == "__main__":
         # Também isola artefactos quando o proxy é iniciado diretamente.
         # Hora local e hífen no lugar de ':', para nomes compatíveis com Windows.
         run_id = f"{datetime.now(timezone.utc).astimezone():%d_%m_%Y_%H-%M-%S}_proxy_{uuid4().hex[:8]}"
-        output_dir = Path(__file__).resolve().parents[1] / "tests" / "artifacts" / run_id / "playwright"
+        output_dir = Path(__file__).resolve().parents[1] / "tests" / "artifacts" / run_id / "debug" / "playwright"
     # Recebe pedidos por stdio, sem abrir uma porta HTTP.
     build_proxy(output_dir).run(transport="stdio", show_banner=False)

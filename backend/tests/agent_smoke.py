@@ -5,7 +5,7 @@ import asyncio
 import logging
 
 from agent.orchestrator import run
-from tests.run_artifacts import record_run
+from agent.artifacts import record_run
 
 
 if __name__ == "__main__":

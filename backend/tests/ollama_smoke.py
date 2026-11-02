@@ -6,7 +6,7 @@ import re
 from time import perf_counter
 
 from llm.ollama_client import chat
-from tests.run_artifacts import record_run
+from agent.artifacts import record_run
 
 
 logger = logging.getLogger("ollama_smoke")

@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 
 from mcp_client import connect
-from tests.run_artifacts import record_run
+from agent.artifacts import record_run
 
 
 logger = logging.getLogger("mcp_smoke")

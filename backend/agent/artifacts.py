@@ -1,8 +1,8 @@
-"""Uma pasta de diagnóstico independente para cada execução de teste."""
+"""Uma pasta de diagnóstico por execução, usada pela API e pelos testes."""
 
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,11 +10,11 @@ from uuid import uuid4
 
 
 @contextmanager
-def record_run(name: str, logger: logging.Logger, **details) -> Iterator[Path]:
+def record_run(name: str, logger: logging.Logger, **details) -> Generator[Path, None, None]:
     started = datetime.now(timezone.utc)
     # Hora local legível; usa hífen porque o Windows não permite ':' em pastas.
     # O sufixo distingue execuções iniciadas no mesmo segundo.
-    run_dir = Path(__file__).resolve().parent / "artifacts" / (
+    run_dir = Path(__file__).resolve().parents[1] / "tests" / "artifacts" / (
         f"{started.astimezone():%d_%m_%Y_%H-%M-%S}_{name}_{uuid4().hex[:8]}"
     )
     run_dir.mkdir(parents=True, exist_ok=False)
