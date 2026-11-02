@@ -5,10 +5,13 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/theme/themed-text';
 import { FrostedSurface } from '@/components/ui/frosted-surface';
 import { HomeColors } from '@/constants/home-theme';
+import { AgentResult } from '@/components/agent-result';
+import { useAgentSession } from '@/hooks/agent-session';
 
 import { demoSessions, sessionDate, sessionTime } from './history';
 
 export default function SummaryScreen() {
+  const { query } = useAgentSession();
   const session = [...demoSessions].sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0];
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = HomeColors[scheme];
@@ -19,7 +22,12 @@ export default function SummaryScreen() {
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.content}>
-          {!session ? <View style={styles.heading}>
+          {query.status !== 'idle' ? <View style={styles.section}>
+            <ThemedText accessibilityRole="header" style={[styles.title, text]}>Último pedido</ThemedText>
+            {query.status === 'processing'
+              ? <ThemedText style={[styles.body, secondary]}>A processar. Volta à Chamada para acompanhar o pedido.</ThemedText>
+              : <AgentResult />}
+          </View> : !session ? <View style={styles.heading}>
             <ThemedText accessibilityRole="header" style={[styles.title, text]}>Ainda não há sessões</ThemedText>
             <ThemedText style={[styles.body, secondary]}>O resumo da última chamada vai aparecer aqui.</ThemedText>
           </View> : <>

@@ -1,8 +1,9 @@
 # Mechanicall mobile
 
 Expo SDK 58, React Native, TypeScript, and React Native StyleSheet styling.
-Home has a visual prototype; History is a placeholder. Voice conversations and backend
-integration will be added incrementally.
+Call sends real text queries to the local backend and shows its final answer or error.
+Summary retains the latest result in memory; History uses demo data. Voice is not implemented.
+See the root README for IP/token setup and the pending physical iPhone integration test.
 
 ## Development
 

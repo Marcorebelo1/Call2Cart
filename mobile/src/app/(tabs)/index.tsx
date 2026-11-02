@@ -57,7 +57,7 @@ export default function HomeScreen() {
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Iniciar chamada de demonstração"
+              accessibilityLabel="Iniciar chamada com pedido por texto"
               onPress={() => router.push('/call')}
               style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
               <FrostedSurface style={styles.callSurface}>
@@ -67,7 +67,7 @@ export default function HomeScreen() {
                 <View style={styles.callBottom}>
                   <View style={styles.copy}>
                     <ThemedText dynamicTypeRamp="title2" style={[styles.actionTitle, text]}>Iniciar chamada</ThemedText>
-                    <ThemedText style={[styles.caption, secondary]}>Diz ao assistente o que precisas.</ThemedText>
+                    <ThemedText style={[styles.caption, secondary]}>Escreve ao assistente o que precisas.</ThemedText>
                   </View>
                   <SymbolView name={{ ios: 'arrow.up.right', android: 'north_east', web: 'north_east' }} size={22 * fontScale} tintColor={colors.text} accessible={false} />
                 </View>

@@ -1,33 +1,23 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/theme/themed-text';
 import { FrostedSurface } from '@/components/ui/frosted-surface';
 import { HomeColors } from '@/constants/home-theme';
-
-const demoSteps = [
-  { title: 'A interpretar o pedido', detail: 'A perceber o produto que procuras.' },
-  { title: 'A pesquisar no Continente', detail: 'A procurar opções para o teu pedido.' },
-  { title: 'A consultar os resultados', detail: 'A reunir a informação dos produtos.' },
-];
+import { useAgentSession } from '@/hooks/agent-session';
+import { AgentResult } from '@/components/agent-result';
 
 export default function CallScreen() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = HomeColors[scheme];
-  const [step, setStep] = useState(0);
-  const [speaker, setSpeaker] = useState(true);
-  const [muted, setMuted] = useState(false);
+  const { address, setAddress, token, setToken, text: request, setText, query, send } = useAgentSession();
+  const processing = query.status === 'processing';
   const text = { color: colors.text };
   const secondary = { color: colors.secondary };
-
-  useEffect(() => {
-    const timer = setInterval(() => setStep((current) => Math.min(current + 1, demoSteps.length)), 4000);
-    return () => clearInterval(timer);
-  }, []);
+  const inputStyle = [styles.input, text, { backgroundColor: colors.opaqueSurface, borderColor: colors.edge }];
 
   function endCall() {
     router.replace('/summary');
@@ -43,81 +33,79 @@ export default function CallScreen() {
         pointerEvents="none"
       />
       <SafeAreaView style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View style={styles.header}>
-            <ThemedText style={[styles.brand, text]}>Call2Cart</ThemedText>
-            <ThemedText style={[styles.demoLabel, secondary]}>Demonstração</ThemedText>
-          </View>
-          <View style={styles.content}>
-          <View style={styles.identity}>
-            <Image
-              source={scheme === 'dark' ? require('@/assets/images/call-glow-dark.svg') : require('@/assets/images/call-glow-light.svg')}
-              style={styles.agentGlow}
-              contentFit="contain"
-              accessible={false}
-              pointerEvents="none"
-            />
-            <View style={[styles.avatar, { backgroundColor: colors.opaqueSurface, borderColor: colors.edge }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {[16, 30, 44, 30, 16].map((height, index) => (
-                <View key={index} style={[styles.waveBar, { height, backgroundColor: colors.text }]} />
-              ))}
+        <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+            <View style={styles.header}>
+              <ThemedText style={[styles.brand, text]}>Call2Cart</ThemedText>
+              <ThemedText style={[styles.modeLabel, secondary]}>Pedido por texto</ThemedText>
             </View>
-            <ThemedText accessibilityRole="header" style={[styles.title, text]}>O teu assistente</ThemedText>
-            <ThemedText accessibilityLiveRegion="polite" style={[styles.subtitle, secondary]}>
-              {step < demoSteps.length ? 'A tratar do teu pedido' : 'Pronto para o próximo pedido'}
-            </ThemedText>
-          </View>
+            <View style={styles.content}>
+            <View style={styles.identity}>
+              <Image
+                source={scheme === 'dark' ? require('@/assets/images/call-glow-dark.svg') : require('@/assets/images/call-glow-light.svg')}
+                style={styles.agentGlow}
+                contentFit="contain"
+                accessible={false}
+                pointerEvents="none"
+              />
+              <View style={[styles.avatar, { backgroundColor: colors.opaqueSurface, borderColor: colors.edge }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {[16, 30, 44, 30, 16].map((height, index) => (
+                  <View key={index} style={[styles.waveBar, { height, backgroundColor: colors.text }]} />
+                ))}
+              </View>
+              <ThemedText accessibilityRole="header" style={[styles.title, text]}>O teu assistente</ThemedText>
+              <ThemedText accessibilityLiveRegion="polite" style={[styles.subtitle, secondary]}>
+                {processing ? 'A processar' : query.status === 'completed' ? 'Concluído' : query.status === 'error' ? 'Erro' : 'Escreve o teu pedido'}
+              </ThemedText>
+            </View>
 
-          <View style={styles.progress}>
-            <ThemedText style={[styles.sectionLabel, secondary]}>ATIVIDADE SIMULADA</ThemedText>
-            <View style={styles.request}>
-              <ThemedText style={[styles.requestText, text]}>“Procura leite meio-gordo no Continente.”</ThemedText>
+            <View style={styles.progress}>
+              <ThemedText style={[styles.sectionLabel, secondary]}>LIGAÇÃO AO PC</ThemedText>
+              <ThemedText style={text}>Endereço do backend</ThemedText>
+              <TextInput accessibilityLabel="Endereço do backend" value={address} onChangeText={setAddress}
+                placeholder="http://192.168.68.104:8000" placeholderTextColor={colors.secondary}
+                autoCapitalize="none" autoCorrect={false} keyboardType="url" editable={!processing} style={inputStyle} />
+              <ThemedText style={text}>Token de acesso</ThemedText>
+              <TextInput accessibilityLabel="Token de acesso ao backend" value={token} onChangeText={setToken}
+                placeholder="Token configurado no PC" placeholderTextColor={colors.secondary}
+                autoCapitalize="none" autoCorrect={false} secureTextEntry textContentType="none"
+                editable={!processing} style={inputStyle} />
+              <ThemedText style={[styles.disclaimer, secondary]}>IP e token ficam apenas na memória da app. Usa a mesma rede Wi-Fi confiável do PC.</ThemedText>
+              <ThemedText style={[styles.sectionLabel, secondary]}>O TEU PEDIDO</ThemedText>
+              <TextInput accessibilityLabel="Pedido ao agente" value={request} onChangeText={setText}
+                placeholder="Procura leite meio-gordo e mostra duas opções com preço e link."
+                placeholderTextColor={colors.secondary} multiline maxLength={500} editable={!processing}
+                style={[...inputStyle, styles.requestInput]} />
+              <ThemedText style={[styles.disclaimer, secondary]}>{request.length}/500 · Apenas leitura e pesquisa. Sem alterações ao carrinho.</ThemedText>
+              <Pressable accessibilityRole="button" accessibilityLabel="Enviar pedido ao agente"
+                disabled={processing || !request.trim() || !address.trim() || !token.trim()}
+                accessibilityState={{ disabled: processing || !request.trim() || !address.trim() || !token.trim(), busy: processing }}
+                onPress={() => { Keyboard.dismiss(); void send(); }}
+                style={({ pressed }) => [styles.send, { backgroundColor: colors.text },
+                  (processing || !request.trim() || !address.trim() || !token.trim()) && styles.disabled, pressed && styles.pressed]}>
+                <ThemedText style={{ color: colors.background }}>{processing ? 'A processar…' : 'Enviar pedido'}</ThemedText>
+              </Pressable>
+              {processing && <View style={styles.processing}>
+                <ActivityIndicator color={colors.text} />
+                <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>À espera da resposta do backend. Pode demorar vários minutos. Ainda não há progresso por etapas.</ThemedText>
+              </View>}
+              <AgentResult />
             </View>
-            {demoSteps.map((item, index) => {
-              const complete = index < step;
-              const active = index === step;
-              return (
-                <View key={item.title} style={styles.step} accessible accessibilityLabel={`${item.title}. ${complete ? 'Concluído na demonstração' : active ? 'Em curso na demonstração' : 'Por iniciar'}`}>
-                  <View style={[styles.stepMarker, { borderColor: colors.edge, backgroundColor: active || complete ? colors.iconSurface : 'transparent' }]}>
-                    {complete ? (
-                      <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={15} tintColor={colors.text} />
-                    ) : <View style={[styles.dot, { backgroundColor: active ? colors.focus : colors.secondary }]} />}
-                  </View>
-                  <View style={styles.stepCopy}>
-                    <ThemedText style={[styles.stepTitle, active || complete ? text : secondary]}>{item.title}</ThemedText>
-                    {active && <ThemedText style={[styles.stepDetail, secondary]}>{item.detail}</ThemedText>}
-                  </View>
-                  {active && <ThemedText style={[styles.activeLabel, secondary]}>Em curso</ThemedText>}
+            </View>
+          </ScrollView>
+
+          <View style={styles.footer}>
+            <FrostedSurface style={styles.controls}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Terminar e ver resumo" disabled={processing} accessibilityState={{ disabled: processing }} onPress={endCall} style={({ pressed }) => [styles.control, processing && styles.disabled, pressed && styles.pressed]}>
+                <View style={[styles.controlIcon, styles.endIcon]}>
+                  <SymbolView name={{ ios: 'phone.down.fill', android: 'call_end', web: 'call_end' }} size={27} tintColor="#FFFFFF" />
                 </View>
-              );
-            })}
-            <ThemedText style={[styles.disclaimer, secondary]}>Exemplo visual · sem pesquisa real nem captação de áudio.</ThemedText>
+                <ThemedText style={[styles.controlLabel, text]}>Terminar</ThemedText>
+              </Pressable>
+            </FrostedSurface>
           </View>
-          </View>
-        </ScrollView>
-
-        <View style={styles.footer}>
-          <FrostedSurface style={styles.controls}>
-            <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Ativar microfone simulado' : 'Silenciar microfone simulado'} accessibilityState={{ selected: muted }} onPress={() => setMuted((value) => !value)} style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
-              <View style={[styles.controlIcon, { backgroundColor: colors.iconSurface, borderColor: colors.edge }]}>
-                <SymbolView name={muted ? { ios: 'mic.slash', android: 'mic_off', web: 'mic_off' } : { ios: 'mic', android: 'mic', web: 'mic' }} size={25} tintColor={colors.text} />
-              </View>
-              <ThemedText style={[styles.controlLabel, text]}>{muted ? 'Silenciado' : 'Microfone'}</ThemedText>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={speaker ? 'Desativar altifalante simulado' : 'Ativar altifalante simulado'} accessibilityState={{ selected: speaker }} onPress={() => setSpeaker((value) => !value)} style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
-              <View style={[styles.controlIcon, { backgroundColor: colors.iconSurface, borderColor: colors.edge }]}>
-                <SymbolView name={speaker ? { ios: 'speaker.wave.2', android: 'volume_up', web: 'volume_up' } : { ios: 'speaker.slash', android: 'volume_off', web: 'volume_off' }} size={25} tintColor={colors.text} />
-              </View>
-              <ThemedText style={[styles.controlLabel, text]}>Altifalante</ThemedText>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Terminar demonstração e ver resumo" onPress={endCall} style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
-              <View style={[styles.controlIcon, styles.endIcon]}>
-                <SymbolView name={{ ios: 'phone.down.fill', android: 'call_end', web: 'call_end' }} size={27} tintColor="#FFFFFF" />
-              </View>
-              <ThemedText style={[styles.controlLabel, text]}>Terminar</ThemedText>
-            </Pressable>
-          </FrostedSurface>
-        </View>
+          {processing && <ThemedText style={[styles.waitNote, secondary]}>Espera pela resposta para terminar. A API ainda não permite cancelar a tarefa.</ThemedText>}
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -128,7 +116,7 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1 },
   header: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 18, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   brand: { fontSize: 19, lineHeight: 26, fontWeight: '500', letterSpacing: -0.4 },
-  demoLabel: { fontSize: 12, lineHeight: 18 },
+  modeLabel: { fontSize: 12, lineHeight: 18 },
   content: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 28, paddingTop: 18, paddingBottom: 24, justifyContent: 'center', gap: 36 },
   identity: { alignItems: 'center', gap: 8 },
   agentGlow: { position: 'absolute', top: -52, width: 226, height: 200, alignSelf: 'center', opacity: 0.55 },
@@ -138,15 +126,12 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
   progress: { gap: 16 },
   sectionLabel: { fontSize: 11, lineHeight: 17, letterSpacing: 1, fontWeight: '500' },
-  request: { paddingBottom: 4 },
-  requestText: { fontSize: 18, lineHeight: 26, fontWeight: '400' },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 },
-  stepMarker: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  stepCopy: { flex: 1, minWidth: 0, gap: 3 },
-  stepTitle: { fontSize: 15, lineHeight: 22, fontWeight: '500' },
-  stepDetail: { fontSize: 13, lineHeight: 19 },
-  activeLabel: { fontSize: 11, lineHeight: 17, maxWidth: 52 },
+  input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, minHeight: 48 },
+  requestInput: { minHeight: 110, textAlignVertical: 'top' },
+  send: { minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', padding: 12 },
+  disabled: { opacity: 0.45 },
+  processing: { gap: 10, alignItems: 'center' },
+  waitNote: { textAlign: 'center', fontSize: 12, paddingHorizontal: 24, paddingBottom: 10 },
   disclaimer: { fontSize: 12, lineHeight: 18, marginTop: 4 },
   footer: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 12, paddingTop: 12 },
   controls: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 8, paddingVertical: 16, gap: 4 },

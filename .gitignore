@@ -40,6 +40,8 @@ yarn-error.*
 __pycache__/
 *.py[cod]
 *.egg-info/
+/backend/tests/artifacts/*
+!/backend/tests/artifacts/.gitkeep
 .pytest_cache/
 .ruff_cache/
 build/
