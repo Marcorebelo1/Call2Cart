@@ -2,7 +2,7 @@
 
 Expo SDK 58, React Native, TypeScript, and React Native StyleSheet styling.
 Call sends real text queries to the local backend and shows its final answer or error.
-Summary retains the latest result in memory; History uses demo data. TTS via expo-speech is implemented with mute, stop, and replay controls; reading, mute, stop, and replay were confirmed on the physical iPhone. Voice input records M4A with expo-audio in Expo Go, sends it to local faster-whisper, and fills the editable draft without sending it to the agent. Physical iPhone STT validation is pending.
+Summary retains the latest result in memory; History uses demo data. TTS via expo-speech is implemented with mute, stop, and replay controls; reading, mute, stop, and replay were confirmed on the physical iPhone. Voice input records M4A with expo-audio in Expo Go, sends it to the local Parakeet v3 endpoint, and fills the editable draft. Physical iPhone validation of the Parakeet flow is pending.
 See the root README for IP/token setup and the confirmed text and TTS integration, including the remaining interruption checks.
 
 ## Development

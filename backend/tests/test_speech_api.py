@@ -12,7 +12,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from api.main import app
-from speech.transcribe import MAX_AUDIO_BYTES, SpeechInputError, SpeechNotReady, transcribe
+from speech.contract import MAX_AUDIO_BYTES, SpeechInputError, SpeechNotReady
+from speech.faster_whisper import transcribe
 from tests.http_server import local_server
 
 
@@ -38,8 +39,9 @@ class SpeechApiTests(unittest.TestCase):
         self.agent_mock = self.agent.start()
         self.addCleanup(self.agent.stop)
 
-    def request(self, audio=b"example-audio", *, token="test-local-token", content_type="audio/mp4"):
-        request = Request(self.base_url + "/speech/transcribe", data=audio,
+    def request(self, audio=b"example-audio", *, token="test-local-token", content_type="audio/mp4",
+                path="/speech/transcribe"):
+        request = Request(self.base_url + path, data=audio,
                           headers={"Content-Type": content_type, "Authorization": "Bearer " + token})
         try:
             with urlopen(request, timeout=5) as response:
@@ -52,6 +54,21 @@ class SpeechApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body, {"text": "Procura leite meio-gordo."})
         self.transcriber.assert_called_once_with(b"example-audio")
+        self.agent_mock.assert_not_called()
+
+    def test_parakeet_route_uses_its_own_transcriber(self):
+        path = "/speech/transcribe/parakeet"
+        with patch("api.speech.transcribe_parakeet", return_value="Mostra leite.") as parakeet:
+            self.assertEqual(self.request(path=path, token="invalid")[0], 401)
+            parakeet.assert_not_called()
+            self.assertEqual(self.request(path=path), (200, {"text": "Mostra leite."}))
+            parakeet.assert_called_once_with(b"example-audio")
+            parakeet.side_effect = SpeechNotReady("private-local-path")
+            status, body = self.request(path=path)
+            self.assertEqual(status, 503)
+            self.assertIn("Parakeet", body["detail"]["message"])
+            self.assertNotIn("private", json.dumps(body))
+        self.transcriber.assert_not_called()
         self.agent_mock.assert_not_called()
 
     def test_invalid_token_never_transcribes(self):
@@ -89,7 +106,7 @@ class SpeechApiTests(unittest.TestCase):
             first = pool.submit(self.request)
             try:
                 self.assertTrue(started.wait(timeout=2))
-                self.assertEqual(self.request()[0], 409)
+                self.assertEqual(self.request(path="/speech/transcribe/parakeet")[0], 409)
                 with urlopen(self.base_url + "/health", timeout=2) as response:
                     self.assertEqual(response.status, 200)
             finally:
@@ -110,7 +127,7 @@ def silent_wav(seconds):
 
 class SpeechInputTests(unittest.TestCase):
     def test_invalid_audio_is_rejected_before_model_loading(self):
-        with patch("speech.transcribe.get_model") as model:
+        with patch("speech.faster_whisper.get_model") as model:
             for audio in [b"", b"not-an-audio-file", silent_wav(0.1), silent_wav(32)]:
                 with self.assertRaises(SpeechInputError):
                     transcribe(audio)
@@ -119,7 +136,7 @@ class SpeechInputTests(unittest.TestCase):
     def test_decoder_and_segment_generator_produce_portuguese_draft(self):
         model = Mock()
         model.transcribe.return_value = (iter([Mock(text=" Procura leite. "), Mock(text=" Mostra duas opções. ")]), None)
-        with patch("speech.transcribe.get_model", return_value=model):
+        with patch("speech.faster_whisper.get_model", return_value=model):
             self.assertEqual(transcribe(silent_wav(1)), "Procura leite. Mostra duas opções.")
         self.assertEqual(model.transcribe.call_args.kwargs["language"], "pt")
         self.assertTrue(model.transcribe.call_args.kwargs["vad_filter"])
@@ -127,7 +144,7 @@ class SpeechInputTests(unittest.TestCase):
     def test_empty_transcription_is_rejected(self):
         model = Mock()
         model.transcribe.return_value = (iter([]), None)
-        with patch("speech.transcribe.get_model", return_value=model), self.assertRaises(SpeechInputError):
+        with patch("speech.faster_whisper.get_model", return_value=model), self.assertRaises(SpeechInputError):
             transcribe(silent_wav(1))
 
 

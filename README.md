@@ -396,16 +396,24 @@ Validação deste incremento TTS em 2 de novembro de 2026: lint e TypeScript pas
 
 ### Pedido por voz: gravar, transcrever e rever (STT)
 
-Este incremento mantém o Expo Go: `expo-audio` grava no iPhone e `expo-file-system` envia/apaga o ficheiro temporário. O FastAPI transcreve localmente com `faster-whisper` (versão instalada: 1.2.1), modelo multilingue `base`, CPU e `int8`, fixando a língua em português. Não usa reconhecimento nativo adicional, development build, conta Apple Developer ou uma API cloud paga. Referências: [Expo Audio SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/audio/), [upload de ficheiros Expo](https://docs.expo.dev/versions/v58.0.0/sdk/filesystem/), [faster-whisper](https://github.com/SYSTRAN/faster-whisper).
+O `expo-audio` grava no iPhone em Expo Go e o `expo-file-system` envia e apaga o ficheiro temporário. A app usa Parakeet TDT 0.6B v3 ONNX INT8 no PC, em CPU com [sherpa-onnx](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-transducer/nemo-transducer-models.html). O FastAPI também disponibiliza `faster-whisper` com o modelo `base`, CPU INT8 e língua fixada em português.
 
 Preparação no PC, a partir de `backend/`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -e .
-.\.venv\Scripts\python.exe -m speech.transcribe --download-model
+.\.venv\Scripts\python.exe -m speech.faster_whisper --download-model
 ```
 
-Ambos foram executados neste PC. O modelo fica em `backend/.models/`, ignorado pelo Git. O download requer Internet; os pedidos de transcrição usam apenas o modelo já descarregado e não iniciam downloads. O carregamento é feito na primeira transcrição e o modelo é reutilizado enquanto o backend estiver ativo. Não é necessário iniciar o Ollama para transcrever; só para enviar o pedido ao agente depois.
+O comando `--download-model` prepara o Whisper para comparação. Para preparar o Parakeet, executa também em `backend/`:
+
+```powershell
+New-Item -ItemType Directory -Force .models | Out-Null
+curl.exe -fL -o .models/parakeet-v3.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2
+if ($LASTEXITCODE -eq 0) { tar.exe -xf .models/parakeet-v3.tar.bz2 -C .models }
+```
+
+Os modelos ficam em `backend/.models/`, ignorado pelo Git. Cada modelo carrega na primeira utilização e é reutilizado enquanto o backend estiver ativo. A preparação requer Internet. A transcrição é local e funciona independentemente do Ollama.
 
 Para carregar a nova rota, termina o backend antigo com `Ctrl+C` e inicia-o a partir de `backend/`:
 
@@ -424,7 +432,7 @@ Fluxo no iPhone:
 4. Revê ou corrige o texto. Só o botão **Enviar pedido** chama `/agent/query`. O fluxo de resposta e TTS já existente mantém-se.
 5. **Cancelar** descarta o resultado e mantém o pedido anterior. Colocar a app em segundo plano também cancela a captura/transcrição; não há gravação em background. Negação de permissão ou erro mantém a alternativa textual.
 
-O novo `POST /speech/transcribe` exige o mesmo Bearer token. O corpo é áudio binário direto, não JSON/base64/multipart. A app envia M4A/AAC com `Content-Type: audio/mp4`. O backend aceita também WAV e MP3 e devolve `{"text":"Pedido transcrito."}`. Não cria `run_id` nem artefactos do agente para esta operação; o `run_id` só aparece depois de enviares o texto ao agente.
+A app chama `POST /speech/transcribe/parakeet`. Para comparar, envia o mesmo ficheiro a `POST /speech/transcribe` (Whisper). Ambas as rotas exigem o mesmo Bearer token, recebem áudio binário direto (M4A/AAC com `Content-Type: audio/mp4`, WAV ou MP3) e devolvem `{"text":"Pedido transcrito."}`. O `run_id` só aparece depois de enviares o texto ao agente.
 
 Limites: 30 segundos na app (31 no backend para tolerar o fecho do ficheiro), 2 MB por upload, 15 segundos para receber o corpo e 120 segundos para aguardar a transcrição. A app espera até 140 segundos pelo upload/resposta. Existe uma transcrição de cada vez por processo; pedidos concorrentes recebem 409. Cancelar ou atingir o timeout HTTP não termina à força a inferência Python já iniciada; o backend mantém-se ocupado até ela terminar. Não existe repetição automática.
 
@@ -432,7 +440,7 @@ Erros: 401 token inválido; 404 backend antigo; 408 upload demasiado lento; 413 
 
 Privacidade: o backend recebe e descodifica áudio em memória, sem guardar gravações ou transcrições em disco/logs. O modelo permanece em disco. A app apaga o ficheiro temporário após sucesso, erro ou cancelamento no fluxo normal; se o processo for terminado à força, podem ficar ficheiros na cache do Expo Go até à limpeza do sistema. Não são guardados no histórico.
 
-Código: `backend/speech/transcribe.py` carrega o modelo e faz a transcrição; `backend/api/speech.py` trata HTTP, autorização, limites e concorrência; `mobile/src/services/speech-api.ts` envia o ficheiro; `mobile/src/hooks/use-voice-input.ts` gere microfone, cancelamento, limpeza e rascunho; `mobile/src/components/voice-input.tsx` apresenta os controlos. O hook não chama a função de envio ao agente.
+O Whisper e o Parakeet descodificam e transcrevem o áudio nos respetivos módulos, `backend/speech/faster_whisper.py` e `backend/speech/parakeet.py`. As duas rotas partilham a autorização e os limites em `backend/api/speech.py`. A app envia o ficheiro por `mobile/src/services/speech-api.ts` e preenche o rascunho com o resultado.
 
 Verificações executadas em 2 de novembro de 2026:
 

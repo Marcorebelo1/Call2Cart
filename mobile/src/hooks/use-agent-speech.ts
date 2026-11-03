@@ -20,8 +20,8 @@ export function useAgentSpeech() {
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string>();
   const mutedRef = useRef(false);
-  const [speaker, setSpeaker] = useState(true);
-  const speakerRef = useRef(true);
+  const [speaker, setSpeaker] = useState(false);
+  const speakerRef = useRef(false);
   const routed = useRef(false);
   // Ignora callbacks de leituras anteriores após parar, silenciar ou trocar de pedido.
   const generation = useRef(0);

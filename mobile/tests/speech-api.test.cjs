@@ -12,7 +12,10 @@ function compile(path) {
 }
 
 function client(fetch) {
-  const api = { exports: {}, URL, AbortController, setTimeout, clearTimeout };
+  const api = { exports: {}, URL, AbortController, setTimeout, clearTimeout, require: name => {
+    if (name === '@/services/session-history') return {};
+    throw new Error(name);
+  } };
   runInNewContext(compile('../src/services/agent-api.ts'), api);
   const deleted = [];
   class File {
@@ -33,7 +36,7 @@ test('envia áudio binário com token e recebe só o rascunho sem chamar o agent
   let calls = 0;
   const api = client(async (url, options) => {
     calls++;
-    assert.equal(url, 'http://pc:8000/speech/transcribe');
+    assert.equal(url, 'http://pc:8000/speech/transcribe/parakeet');
     assert.equal(options.body.uri, 'file:///recording.m4a');
     assert.equal(options.headers['Content-Type'], 'audio/mp4');
     assert.equal(options.headers.Authorization, 'Bearer local-test');
