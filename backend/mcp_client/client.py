@@ -16,7 +16,7 @@ async def connect(*, output_dir: Path | None = None) -> AsyncGenerator[ClientSes
     backend_dir = Path(__file__).resolve().parents[1]
     args = ["-m", "mcp_server.proxy"]
     if output_dir is not None:
-        # Encaminha a pasta desta execução sem alterar variáveis globais do processo.
+        # Encaminha a pasta desta execução sem alterar variáveis globais do processo.z<
         output_dir.mkdir(parents=True, exist_ok=True)
         args.extend(["--output-dir", str(output_dir.resolve())])
     

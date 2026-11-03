@@ -1,40 +1,51 @@
-import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { Pressable, StyleSheet, Switch, useColorScheme, View } from 'react-native';
 
 import { ThemedText } from '@/components/theme/themed-text';
+import { FrostedSurface } from '@/components/ui/frosted-surface';
 import { HomeColors } from '@/constants/home-theme';
 import { useAgentSession } from '@/hooks/agent-session';
 
 export function SpeechControls({ disabled = false }: { disabled?: boolean }) {
   const { speech, query } = useAgentSession();
   const colors = HomeColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
-  const buttons = [
-    { label: speech.muted ? 'Ativar som' : 'Silenciar', action: speech.toggleMuted, disabled: false },
-    { label: 'Parar leitura', action: speech.stop, disabled: !speech.speaking },
-    { label: 'Ouvir resposta', action: () => { if (query.status === 'completed') void speech.read(query.answer); }, disabled: disabled || speech.muted || query.status !== 'completed' || speech.speaking },
-  ];
-  return <View style={styles.container}>
-    <ThemedText accessibilityLiveRegion="polite" style={{ color: colors.secondary }}>
-      {speech.muted ? 'Leitura automática silenciada' : speech.speaking ? 'A ler a resposta…' : 'Leitura automática ativa'}
-    </ThemedText>
-    <View style={styles.buttons}>
-      {buttons.map(button => <Pressable key={button.label} accessibilityRole="button"
-        accessibilityLabel={button.label} accessibilityState={{ disabled: button.disabled }}
-        disabled={button.disabled} onPress={button.action}
-        style={({ pressed }) => [styles.button, { backgroundColor: colors.iconSurface, borderColor: colors.edge },
-          button.disabled && styles.disabled, pressed && styles.pressed]}>
-        <ThemedText style={{ color: colors.text }}>{button.label}</ThemedText>
-      </Pressable>)}
-    </View>
-    {speech.error && <ThemedText accessibilityLiveRegion="polite" style={{ color: colors.text }}>{speech.error}</ThemedText>}
-    <ThemedText style={[styles.hint, { color: colors.secondary }]}>No iPhone, desativa o modo silencioso e confirma o volume.</ThemedText>
-  </View>;
+
+  return (
+    <FrostedSurface style={styles.container}>
+      <View style={styles.row}>
+        <SymbolView name={{ ios: 'speaker.wave.2', android: 'volume_up', web: 'volume_up' }} size={20} tintColor={colors.text} />
+        <View style={styles.description}>
+          <ThemedText style={[styles.title, { color: colors.text }]}>Leitura automática</ThemedText>
+          <ThemedText accessibilityLiveRegion="polite" style={[styles.caption, { color: colors.secondary }]}>
+            {speech.speaking ? 'A ler a resposta…' : speech.muted ? 'Desativada' : 'Ativa'}
+          </ThemedText>
+        </View>
+        <Switch accessibilityLabel="Leitura automática" value={!speech.muted} onValueChange={speech.toggleMuted} />
+      </View>
+      {(speech.speaking || (query.status === 'completed' && !speech.muted && !disabled)) && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            if (speech.speaking) speech.stop();
+            else if (query.status === 'completed') void speech.read(query.answer);
+          }}
+          style={({ pressed }) => [styles.action, { borderColor: colors.edge }, pressed && styles.pressed]}>
+          <ThemedText style={[styles.caption, { color: colors.text }]}>
+            {speech.speaking ? 'Parar leitura' : 'Ouvir resposta'}
+          </ThemedText>
+        </Pressable>
+      )}
+      {speech.error && <ThemedText accessibilityLiveRegion="polite" style={[styles.caption, { color: colors.text }]}>{speech.error}</ThemedText>}
+    </FrostedSurface>
+  );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 10 },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1, justifyContent: 'center' },
-  disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.7 },
-  hint: { fontSize: 12, lineHeight: 18 },
+  container: { paddingHorizontal: 16, paddingVertical: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  description: { flex: 1, minWidth: 0 },
+  title: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  caption: { fontSize: 13, lineHeight: 19 },
+  action: { minHeight: 44, borderTopWidth: 1, marginTop: 6, justifyContent: 'center' },
+  pressed: { opacity: 0.65 },
 });

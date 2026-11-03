@@ -16,13 +16,14 @@ import { useVoiceInput } from '@/hooks/use-voice-input';
 export default function CallScreen() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = HomeColors[scheme];
-  const { address, setAddress, token, setToken, text: request, setText, query, send, speech } = useAgentSession();
+  const { address, token, text: request, setText, query, send, speech } = useAgentSession();
   const processing = query.status === 'processing';
   const voice = useVoiceInput(address, token, setText, speech.stop);
   const inputLocked = processing || voice.busy;
+  const connectionConfigured = Boolean(address.trim() && token.trim());
   const text = { color: colors.text };
   const secondary = { color: colors.secondary };
-  const inputStyle = [styles.input, text, { backgroundColor: colors.opaqueSurface, borderColor: colors.edge }];
+  const canSend = !inputLocked && request.length <= 500 && Boolean(request.trim()) && connectionConfigured;
 
   function endCall() {
     speech.stop();
@@ -66,36 +67,41 @@ export default function CallScreen() {
             </View>
 
             <View style={styles.progress}>
-              <ThemedText style={[styles.sectionLabel, secondary]}>LIGAÇÃO AO PC</ThemedText>
-              <ThemedText style={text}>Endereço do backend</ThemedText>
-              <TextInput accessibilityLabel="Endereço do backend" value={address} onChangeText={setAddress}
-                placeholder="http://192.168.68.104:8000" placeholderTextColor={colors.secondary}
-                autoCapitalize="none" autoCorrect={false} keyboardType="url" editable={!inputLocked} style={inputStyle} />
-              <ThemedText style={text}>Token de acesso</ThemedText>
-              <TextInput accessibilityLabel="Token de acesso ao backend" value={token} onChangeText={setToken}
-                placeholder="Token configurado no PC" placeholderTextColor={colors.secondary}
-                autoCapitalize="none" autoCorrect={false} secureTextEntry textContentType="none"
-                editable={!inputLocked} style={inputStyle} />
-              <ThemedText style={[styles.disclaimer, secondary]}>IP e token ficam apenas na memória da app. Usa a mesma rede Wi-Fi confiável do PC.</ThemedText>
-              <ThemedText style={[styles.sectionLabel, secondary]}>O TEU PEDIDO</ThemedText>
-              <VoiceInput voice={voice} disabled={processing} />
-              <TextInput accessibilityLabel="Pedido ao agente" value={request} onChangeText={setText}
-                placeholder="Procura leite meio-gordo e mostra duas opções com preço e link."
-                placeholderTextColor={colors.secondary} multiline maxLength={500} editable={!inputLocked}
-                style={[...inputStyle, styles.requestInput]} />
-              <ThemedText style={[styles.disclaimer, secondary]}>{request.length}/500 · Apenas leitura e pesquisa. Sem alterações ao carrinho.</ThemedText>
-              <Pressable accessibilityRole="button" accessibilityLabel="Enviar pedido ao agente"
-                disabled={inputLocked || request.length > 500 || !request.trim() || !address.trim() || !token.trim()}
-                accessibilityState={{ disabled: inputLocked || request.length > 500 || !request.trim() || !address.trim() || !token.trim(), busy: processing }}
-                onPress={() => { Keyboard.dismiss(); void send(); }}
-                style={({ pressed }) => [styles.send, { backgroundColor: colors.text },
-                  (inputLocked || request.length > 500 || !request.trim() || !address.trim() || !token.trim()) && styles.disabled, pressed && styles.pressed]}>
-                <ThemedText style={{ color: colors.background }}>{processing ? 'A processar…' : 'Enviar pedido'}</ThemedText>
-              </Pressable>
-              {processing && <View style={styles.processing}>
-                <ActivityIndicator color={colors.text} />
-                <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>À espera da resposta do backend. Pode demorar vários minutos. Ainda não há progresso por etapas.</ThemedText>
-              </View>}
+              <FrostedSurface style={styles.composer}>
+                <ThemedText accessibilityRole="header" style={[styles.sectionLabel, text]}>O teu pedido</ThemedText>
+                {!connectionConfigured && <ThemedText style={[styles.disclaimer, secondary]}>Preenche o endereço e o token em Definições.</ThemedText>}
+                <VoiceInput voice={voice} disabled={processing || !connectionConfigured} />
+                <TextInput
+                  accessibilityLabel="Pedido ao agente"
+                  value={request}
+                  onChangeText={setText}
+                  placeholder="Escreve o que queres procurar…"
+                  placeholderTextColor={colors.secondary}
+                  multiline
+                  maxLength={500}
+                  editable={!inputLocked}
+                  style={[styles.input, text, { backgroundColor: colors.opaqueSurface, borderColor: colors.edge }]}
+                />
+                <View style={styles.composerFooter}>
+                  <ThemedText style={[styles.disclaimer, secondary]}>{request.length}/500</ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Enviar pedido ao agente"
+                    accessibilityState={{ disabled: !canSend, busy: processing }}
+                    disabled={!canSend}
+                    onPress={() => { Keyboard.dismiss(); void send(); }}
+                    style={({ pressed }) => [styles.send, { backgroundColor: colors.text },
+                      !canSend && styles.disabled, pressed && styles.pressed]}>
+                    {processing
+                      ? <ActivityIndicator color={colors.background} />
+                      : <SymbolView name={{ ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' }} size={16} tintColor={colors.background} />}
+                    <ThemedText style={[styles.sendLabel, { color: colors.background }]}>{processing ? 'A processar…' : 'Enviar'}</ThemedText>
+                  </Pressable>
+                </View>
+              </FrostedSurface>
+              <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, styles.scope, secondary]}>
+                {processing ? 'À espera da resposta do assistente. Pode demorar alguns minutos.' : 'Pesquisa de produtos · Sem alterações ao carrinho'}
+              </ThemedText>
               <SpeechControls disabled={voice.busy} />
               <AgentResult />
             </View>
@@ -133,12 +139,14 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, lineHeight: 35, fontWeight: '400', letterSpacing: -0.6, textAlign: 'center' },
   subtitle: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
   progress: { gap: 16 },
-  sectionLabel: { fontSize: 11, lineHeight: 17, letterSpacing: 1, fontWeight: '500' },
-  input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, minHeight: 48 },
-  requestInput: { minHeight: 110, textAlignVertical: 'top' },
-  send: { minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', padding: 12 },
+  composer: { gap: 10, padding: 16 },
+  sectionLabel: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, minHeight: 84, textAlignVertical: 'top' },
+  composerFooter: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  send: { minHeight: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 15, paddingVertical: 8 },
+  sendLabel: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   disabled: { opacity: 0.45 },
-  processing: { gap: 10, alignItems: 'center' },
+  scope: { textAlign: 'center' },
   waitNote: { textAlign: 'center', fontSize: 12, paddingHorizontal: 24, paddingBottom: 10 },
   disclaimer: { fontSize: 12, lineHeight: 18, marginTop: 4 },
   footer: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 12, paddingTop: 12 },
