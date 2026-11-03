@@ -5,10 +5,15 @@ import { ThemedText } from '@/components/theme/themed-text';
 import { HomeColors } from '@/constants/home-theme';
 import type { useVoiceInput } from '@/hooks/use-voice-input';
 
-export function VoiceInput({ voice, disabled }: { voice: ReturnType<typeof useVoiceInput>; disabled: boolean }) {
+export function VoiceInput({ voice, disabled, onMutedPress }: {
+  voice: ReturnType<typeof useVoiceInput>;
+  disabled: boolean;
+  onMutedPress?: () => void;
+}) {
   const colors = HomeColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
   const recording = voice.phase === 'recording';
   const canStart = !disabled && !voice.busy && !voice.needsReload;
+  const canPress = onMutedPress ? !voice.busy : recording || canStart;
   const labels = { idle: '', preparing: 'A preparar o microfone…', recording: `A gravar · ${voice.seconds}/30 s`,
     transcribing: 'A transcrever no PC…', cancelling: 'A cancelar…', review: 'Revê a transcrição', error: 'Entrada por voz indisponível' };
   return <View style={styles.container}>
@@ -16,10 +21,10 @@ export function VoiceInput({ voice, disabled }: { voice: ReturnType<typeof useVo
     <View style={styles.buttons}>
       <Pressable accessibilityRole="button" accessibilityLabel={recording ? 'Parar e transcrever' : 'Falar'}
         accessibilityHint={recording ? 'Envia a gravação para transcrição no PC.' : undefined}
-        accessibilityState={{ disabled: !recording && !canStart }} disabled={!recording && !canStart}
-        onPress={() => { void (recording ? voice.finish() : voice.start()); }}
+        accessibilityState={{ disabled: !canPress }} disabled={!canPress}
+        onPress={onMutedPress ?? (() => { void (recording ? voice.finish() : voice.start()); })}
         style={({ pressed }) => [styles.button, { backgroundColor: colors.iconSurface },
-          !recording && !canStart && styles.disabled, pressed && styles.pressed]}>
+          !canPress && styles.disabled, pressed && styles.pressed]}>
         <SymbolView
           name={recording
             ? { ios: 'stop.fill', android: 'stop', web: 'stop' }

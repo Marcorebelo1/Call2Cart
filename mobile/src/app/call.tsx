@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -23,11 +24,19 @@ export default function CallScreen() {
   const operations = query.status === 'idle' ? [] : query.operations ?? [];
   const latest = operations.at(-1);
   const voice = useVoiceInput(address, token, setText, speech.stop);
+  const [micMuted, setMicMuted] = useState(false);
+  const [micNotice, setMicNotice] = useState(false);
   const inputLocked = processing || voice.busy;
   const connectionConfigured = Boolean(address.trim() && token.trim());
   const text = { color: colors.text };
   const secondary = { color: colors.secondary };
   const canSend = !inputLocked && request.length <= 500 && Boolean(request.trim()) && connectionConfigured;
+
+  function toggleMicrophone() {
+    if (!micMuted && (voice.phase === 'preparing' || voice.phase === 'recording')) void voice.cancel();
+    setMicNotice(false);
+    setMicMuted(!micMuted);
+  }
 
   function endCall() {
     speech.stop();
@@ -74,7 +83,11 @@ export default function CallScreen() {
               <FrostedSurface style={styles.composer}>
                 <ThemedText accessibilityRole="header" style={[styles.sectionLabel, text]}>O teu pedido</ThemedText>
                 {!connectionConfigured && <ThemedText style={[styles.disclaimer, secondary]}>Preenche o endereço e o token em Definições.</ThemedText>}
-                <VoiceInput voice={voice} disabled={processing || !connectionConfigured} />
+                <VoiceInput voice={voice} disabled={processing || !connectionConfigured}
+                  onMutedPress={micMuted ? () => setMicNotice(true) : undefined} />
+                {micNotice && <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>
+                  O microfone está desligado.
+                </ThemedText>}
                 <TextInput
                   accessibilityLabel="Pedido ao agente"
                   value={request}
@@ -136,6 +149,30 @@ export default function CallScreen() {
             </View>
             <View style={styles.footer}>
               <FrostedSurface style={styles.controls}>
+                <Pressable accessibilityRole="togglebutton" accessibilityLabel="Silenciar microfone"
+                  accessibilityState={{ checked: micMuted }} onPress={toggleMicrophone}
+                  style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
+                  <View style={[styles.controlIcon, { backgroundColor: micMuted ? colors.focus + '26' : colors.iconSurface, borderColor: colors.edge }]}>
+                    <SymbolView name={micMuted
+                      ? { ios: 'mic.slash.fill', android: 'mic_off', web: 'mic_off' }
+                      : { ios: 'mic.fill', android: 'mic', web: 'mic' }}
+                      size={25} tintColor={micMuted ? colors.focus : colors.text} />
+                  </View>
+                  <ThemedText style={[styles.controlLabel, text]}>{micMuted ? 'Sem microfone' : 'Microfone'}</ThemedText>
+                </Pressable>
+                <Pressable accessibilityRole="togglebutton" accessibilityLabel="Usar o altifalante"
+                  disabled={Platform.OS === 'web'}
+                  accessibilityState={{ checked: speech.speaker, disabled: Platform.OS === 'web' }}
+                  onPress={() => { void speech.toggleSpeaker(); }}
+                  style={({ pressed }) => [styles.control, Platform.OS === 'web' && styles.disabled, pressed && styles.pressed]}>
+                  <View style={[styles.controlIcon, { backgroundColor: speech.speaker ? colors.focus + '26' : colors.iconSurface, borderColor: colors.edge }]}>
+                    <SymbolView name={speech.speaker
+                      ? { ios: 'speaker.wave.2.fill', android: 'volume_up', web: 'volume_up' }
+                      : { ios: 'speaker.wave.1.fill', android: 'volume_down', web: 'volume_down' }}
+                      size={25} tintColor={speech.speaker ? colors.focus : colors.text} />
+                  </View>
+                  <ThemedText style={[styles.controlLabel, text]}>Altifalante</ThemedText>
+                </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Terminar e ver resumo" disabled={inputLocked} accessibilityState={{ disabled: inputLocked }} onPress={endCall} style={({ pressed }) => [styles.control, inputLocked && styles.disabled, pressed && styles.pressed]}>
                   <View style={[styles.controlIcon, styles.endIcon]}>
                     <SymbolView name={{ ios: 'phone.down.fill', android: 'call_end', web: 'call_end' }} size={27} tintColor="#FFFFFF" />
