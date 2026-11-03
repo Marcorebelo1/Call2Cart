@@ -1,9 +1,9 @@
-import { readSession, type SessionSummary } from '@/services/session-history';
+import { isActivityList, readSession, type Activity, type SessionSummary } from '@/services/session-history';
 
-export type AgentAnswer = { run_id: string; status: 'completed'; answer: string; session?: SessionSummary };
+type AgentProgress = { operations: Activity[]; reconnecting: boolean; cancelling?: boolean };
 
 export class AgentApiError extends Error {
-  constructor(message: string, public readonly runId?: string, public readonly session?: SessionSummary) {
+  constructor(message: string, public readonly status?: number) {
     super(message);
   }
 }
@@ -24,7 +24,7 @@ export function backendAddress(value: string): string {
 
 const errors: Record<number, string> = {
   401: 'Token inválido ou ausente. Confirma o token configurado no PC.',
-  404: 'Este servidor não disponibiliza /agent/query. Reinicia o backend com o código atual e confirma o endereço do PC.',
+  404: 'Este servidor não disponibiliza /agent/sessions. Reinicia o backend com o código atual e confirma o endereço do PC.',
   409: 'O agente está ocupado. Espera que o pedido anterior termine antes de tentar novamente.',
   422: 'Pedido inválido. Escreve entre 1 e 500 caracteres.',
   502: 'O agente não conseguiu concluir o pedido. Consulta o registo no PC.',
@@ -51,39 +51,76 @@ export async function checkBackend(base: string): Promise<void> {
   }
 }
 
-export async function queryAgent(address: string, token: string, text: string): Promise<AgentAnswer> {
-  const base = backendAddress(address);
-  if (!token.trim()) throw new AgentApiError('Introduz o token de acesso configurado no PC.');
-  if (!text.trim() || text.trim().length > 500) throw new AgentApiError(errors[422]);
-  // Distingue um servidor inacessível de uma tarefa longa do Qwen.
-  await checkBackend(base);
+async function sessionRequest(url: string, token: string, body?: string) {
   const controller = new AbortController();
-  // Margem acima dos 360 s do agente; interromper HTTP não cancela a tarefa no PC.
-  const timer = setTimeout(() => controller.abort(), 420_000);
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const response = await fetch(`${base}/agent/query`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token.trim()}` },
-      body: JSON.stringify({ text: text.trim(), mode: 'search' }),
+    const response = await fetch(url, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body,
       signal: controller.signal,
       redirect: 'error',
     });
-    const body = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new AgentApiError(errors[response.status] ?? `O backend respondeu com erro HTTP ${response.status}.`,
-        typeof body?.detail?.run_id === 'string' ? body.detail.run_id : undefined, readSession(body?.detail?.session));
+      throw new AgentApiError(errors[response.status] ?? `O backend respondeu com erro HTTP ${response.status}.`, response.status);
     }
-    if (body?.status !== 'completed' || typeof body.run_id !== 'string' || !body.run_id.trim() ||
-        typeof body.answer !== 'string' || !body.answer.trim()) {
-      throw new AgentApiError('O backend devolveu uma resposta inesperada.');
-    }
-    return { run_id: body.run_id, status: 'completed', answer: body.answer, session: readSession(body.session) };
-  } catch (error) {
-    if (error instanceof AgentApiError) throw error;
-    throw new AgentApiError(controller.signal.aborted
-      ? 'A espera pela resposta excedeu 7 minutos. O pedido pode continuar no PC; verifica-o antes de repetir.'
-      : 'Não foi possível receber a resposta. Verifica o IP, Wi-Fi e backend. O pedido pode ter chegado ao PC; verifica-o antes de repetir.');
+    return await response.json();
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function followAgent(address: string, token: string, text: string,
+  onProgress: (progress: AgentProgress) => void,
+  onStarted: (cancel: () => Promise<void>) => void): Promise<{ session: SessionSummary; runId?: string }> {
+  const base = backendAddress(address);
+  token = token.trim();
+  if (!token) throw new AgentApiError('Introduz o token de acesso configurado no PC.');
+  if (!text.trim() || text.trim().length > 500) throw new AgentApiError(errors[422]);
+  await checkBackend(base);
+  const url = `${base}/agent/sessions`;
+  let started;
+  try {
+    started = await sessionRequest(url, token, JSON.stringify({ text: text.trim(), mode: 'search' }));
+  } catch (error) {
+    if (error instanceof AgentApiError) throw error;
+    throw new AgentApiError('Não foi possível confirmar o início. O pedido pode ter chegado ao PC.');
+  }
+  if (!started || typeof started.id !== 'string' || !started.id) {
+    throw new AgentApiError('O backend não devolveu o identificador da sessão.');
+  }
+  const sessionUrl = `${url}/${encodeURIComponent(started.id)}`;
+  onStarted(async () => { await sessionRequest(`${sessionUrl}/cancel`, token, '{}'); });
+
+  const deadline = Date.now() + 420_000;
+  let operations: Activity[] = [];
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    let progress;
+    try {
+      progress = await sessionRequest(sessionUrl, token);
+    } catch (error) {
+      if (error instanceof AgentApiError) {
+        if (error.status === 404) {
+          throw new AgentApiError('A sessão já não está disponível no PC. Verifica se o backend foi reiniciado.');
+        }
+        if (error.status !== undefined && error.status < 500) throw error;
+      }
+      onProgress({ operations, reconnecting: true });
+      continue;
+    }
+    if (progress?.id !== started.id || !isActivityList(progress.operations)) {
+      throw new AgentApiError('O backend devolveu um estado de sessão inesperado.');
+    }
+    operations = progress.operations;
+    onProgress({ operations, reconnecting: false, cancelling: progress.status === 'cancelling' });
+    if (progress.status === 'running' || progress.status === 'cancelling') continue;
+    const session = readSession(progress.session);
+    if (!session || session.id !== started.id || session.status !== progress.status) {
+      throw new AgentApiError('O backend devolveu um resumo de sessão inesperado.');
+    }
+    return { session, runId: typeof progress.run_id === 'string' ? progress.run_id : undefined };
+  }
+  throw new AgentApiError('A espera pela sessão excedeu 7 minutos. Verifica o estado do pedido no PC.');
 }

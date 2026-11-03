@@ -153,6 +153,83 @@ class AgentApiTests(unittest.TestCase):
         self.assertIn("/agent/query", body["paths"])
         self.assertIn("HTTPBearer", body["components"]["securitySchemes"])
 
+    def test_live_session_exposes_activity_before_completion_and_keeps_it_on_failure(self):
+        started, release = threading.Event(), threading.Event()
+
+        async def waiting_agent(*args, report, **kwargs):
+            report.add_activity("Abri o Continente.")
+            started.set()
+            while not release.is_set():
+                await asyncio.sleep(0.01)
+            raise RuntimeError("Falha interna.")
+
+        self.runner.side_effect = waiting_agent
+        try:
+            status, body = self.request({"text": "Procura arroz."}, path="/agent/sessions")
+            self.assertEqual(status, 202)
+            self.assertEqual(body["status"], "running")
+            path = f"/agent/sessions/{body['id']}"
+            self.assertTrue(started.wait(timeout=2))
+            self.assertEqual(self.request(path=path, token=False)[0], 401)
+            _, progress = self.request(path=path)
+            self.assertEqual(progress["status"], "running")
+            self.assertEqual(progress["operations"][0]["description"], "Abri o Continente.")
+            self.assertEqual(self.request({"text": "Outro pedido."})[0], 409)
+            self.assertEqual(self.request({"text": "Outro pedido."}, path="/agent/sessions")[0], 409)
+        finally:
+            release.set()
+
+        for _ in range(20):
+            status, final = self.request(path=path)
+            if final["status"] != "running":
+                break
+            threading.Event().wait(0.02)
+        self.assertEqual(status, 200)
+        self.assertEqual(final["status"], "error")
+        self.assertEqual(final["session"]["id"], body["id"])
+        self.assertEqual(final["session"]["operations"], progress["operations"])
+        self.assertGreaterEqual(final["session"]["duration_ms"], progress["operations"][0]["elapsed_ms"])
+        self.assertNotIn("Falha interna.", json.dumps(final))
+
+    def test_cancel_waits_for_cleanup_and_keeps_activity(self):
+        started, cleaning, release = threading.Event(), threading.Event(), threading.Event()
+
+        async def waiting_agent(*args, report, **kwargs):
+            report.add_activity("Abri o Continente.")
+            started.set()
+            try:
+                await asyncio.Future()
+            finally:
+                cleaning.set()
+                while not release.is_set():
+                    await asyncio.sleep(0.01)
+
+        self.runner.side_effect = waiting_agent
+        _, body = self.request({"text": "Procura arroz."}, path="/agent/sessions")
+        path = f"/agent/sessions/{body['id']}"
+        try:
+            self.assertTrue(started.wait(timeout=2))
+            self.assertEqual(self.request({}, path=path + "/cancel", token=False)[0], 401)
+            status, progress = self.request({}, path=path + "/cancel")
+            self.assertEqual(status, 200)
+            self.assertEqual(progress["status"], "cancelling")
+            self.assertTrue(cleaning.wait(timeout=2))
+            self.assertEqual(self.request({}, path=path + "/cancel")[1]["status"], "cancelling")
+            self.assertEqual(self.request({"text": "Outro pedido."}, path="/agent/sessions")[0], 409)
+        finally:
+            release.set()
+
+        for _ in range(20):
+            _, final = self.request(path=path)
+            if final["status"] == "cancelled":
+                break
+            threading.Event().wait(0.02)
+        self.assertEqual(final["status"], "cancelled")
+        self.assertEqual(final["session"]["operations"], progress["operations"])
+        self.assertEqual(self.request({}, path=path + "/cancel")[1], final)
+        self.runner.side_effect = None
+        self.assertEqual(self.request({"text": "Outro pedido."})[0], 200)
+
 
 if __name__ == "__main__":
     unittest.main()

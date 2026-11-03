@@ -90,6 +90,30 @@ class SearchPolicy:
                 return True
         return False
 
+    def search_controls(self) -> str:
+        """Mostra ao modelo as opções utilizáveis do snapshot antes de pesquisar."""
+        controls = []
+        for line in self.snapshot.splitlines():
+            label = re.search(r'(combobox|textbox|searchbox|button) "([^"]+)".*\[ref=((?:f\d+)?e\d+)\]', line)
+            if not label:
+                continue
+            role, title, target = label.groups()
+            if role == "button":
+                if normalize(title) not in CONSENT_BUTTONS:
+                    continue
+                tool, arguments = "browser_click", {"target": target}
+            else:
+                if not re.search(r"pesquis|procur|search", normalize(title)):
+                    continue
+                tool = "browser_type"
+                arguments = {"target": target, "text": "produto", "submit": True}
+            try:
+                self.validate(tool, arguments)
+            except ValueError:
+                continue
+            controls.append(f"- {tool}: {title} [ref={target}]")
+        return "\n".join(controls)
+
     # Depois da chamada
     def observe(self, name: str, text: str) -> None:
         # Confere o URL reportado, incluindo redirecionamentos.

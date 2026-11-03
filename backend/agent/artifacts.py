@@ -1,5 +1,6 @@
 """Uma pasta de diagnóstico por execução, usada pela API e pelos testes."""
 
+import asyncio
 import json
 import logging
 from collections.abc import Generator
@@ -40,6 +41,10 @@ def record_run(name: str, logger: logging.Logger, **details) -> Generator[Path, 
         yield run_dir
         metadata["status"] = "success"
         logger.info("========== FIM | SUCESSO ==========")
+    except asyncio.CancelledError:
+        metadata["status"] = "cancelled"
+        logger.info("========== FIM | CANCELADO ==========")
+        raise
     except BaseException as error:
         # Inclui interrupções: o diretório continua disponível para diagnóstico.
         metadata["status"] = "interrupted" if isinstance(error, KeyboardInterrupt) else "error"
@@ -57,7 +62,8 @@ def record_run(name: str, logger: logging.Logger, **details) -> Generator[Path, 
             # O relato principal termina com o estado real, sem incluir tracebacks ou snapshots.
             report = run_dir / "agent.md"
             if report.exists():
-                status = {"success": "Concluído", "error": "Falhou", "interrupted": "Interrompido"}
+                status = {"success": "Concluído", "error": "Falhou", "interrupted": "Interrompido",
+                          "cancelled": "Cancelado"}
                 with report.open("a", encoding="utf-8") as stream:
                     stream.write(f"## Estado final: {status[metadata['status']]}\n\n")
                     if metadata.get("error_type"):

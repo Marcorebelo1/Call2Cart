@@ -119,7 +119,7 @@ O relato fica em `backend/tests/artifacts/<run_id>/agent.md`, com `debug/` ao la
 | 503 | `CALL2CART_API_TOKEN` não configurado |
 | 504 | Timeout da tarefa |
 
-Ainda não há eventos de progresso, sessões persistentes ou endpoint de cancelamento. Desligar o cliente HTTP não garante a interrupção da tarefa. Os limites do agente continuam ativos; uma chamada HTTP ao Ollama já iniciada numa thread pode terminar apenas no seu timeout. Este endpoint ainda não foi testado no iPhone.
+O endpoint síncrono não fornece progresso ou cancelamento. A app usa os endpoints de sessão para essas operações. Desligar o cliente HTTP não garante a interrupção da tarefa. Os limites do agente continuam ativos; uma chamada HTTP ao Ollama já iniciada numa thread pode terminar apenas no seu timeout. Este endpoint ainda não foi testado no iPhone.
 
 Validado em 2 de novembro de 2026: nove testes HTTP locais com agente simulado (contrato, token, validação, concorrência, falhas e recuperação), além dos dez testes das guardrails. Um pedido HTTP real percorreu FastAPI → Qwen → cliente/proxy MCP → Continente e devolveu `200`, com duas opções de leite e os respetivos preços e links. O servidor temporário de verificação foi encerrado no fim.
 
@@ -197,11 +197,11 @@ O segundo comando mostra o token apenas no teu terminal para o introduzires no i
 3. Noutro terminal, a partir de `mobile/`, executa `npm start` e abre a app no Expo Go.
 4. No separador Definições, introduz `http://<IPv4-Wi-Fi-do-PC>:8000` e o token do terminal. O IP observado em 2 de novembro foi `192.168.68.104`; confirma com `ipconfig`, pois pode mudar. PC e iPhone devem estar na mesma rede confiável.
 5. Na Chamada, escreve «Procura leite meio-gordo no Continente e mostra duas opções com preço e link.» e toca em **Enviar pedido**.
-6. Confirma **A processar**, depois **Concluído** com a resposta e `run_id`, ou **Erro** com uma mensagem concreta. Não são simuladas etapas intermédias. Confere a resposta com `backend/tests/artifacts/<run_id>/agent.md` no PC.
+6. Confirma **A processar**, depois **Concluído** com a resposta e `run_id`, ou **Erro** com uma mensagem concreta. A Chamada mostra as mensagens de atividade à medida que o backend as publica. Confere a resposta com `backend/tests/artifacts/<run_id>/agent.md` no PC.
 7. Toca em **Terminar** para ver o resumo do último pedido. Abre **Histórico** e toca numa entrada para consultar os detalhes. Fecha e reabre a app para confirmar que o resumo e o histórico continuam disponíveis. A configuração da ligação é mantida em memória.
-8. Testa um token errado (erro de autorização) e um endereço indisponível (erro de rede). Corrige os campos em Definições e envia novamente. Se houver perda de ligação após o envio, verifica primeiro no PC se a tarefa terminou, pois não há repetição automática nem cancelamento remoto.
+8. Testa um token errado (erro de autorização) e um endereço indisponível (erro de rede). Corrige os campos em Definições e envia novamente. Se houver perda de ligação após o envio, verifica primeiro no PC se a tarefa terminou, pois o envio não é repetido automaticamente.
 
-Durante o processamento, os campos, o envio e o botão Terminar estão bloqueados. A espera HTTP tem um limite de sete minutos; o timeout não garante que o agente parou no PC. Microfone e altifalante simulados foram retirados deste fluxo textual. O utilizador confirmou o percurso completo no iPhone, com resposta real e `run_id` no Resumo. Confirmou também a mensagem de token inválido e a recuperação após reiniciar o backend.
+Durante o processamento, toca em **Cancelar pedido** para interromper a sessão. Espera pelo estado **Cancelado** e usa **Terminar**, no fim do conteúdo, para abrir o Resumo. A app acompanha a sessão durante até sete minutos. A consulta de progresso pode recuperar de falhas breves de ligação. Microfone e altifalante simulados foram retirados deste fluxo textual. O utilizador confirmou o percurso completo no iPhone, com resposta real e `run_id` no Resumo. Confirmou também a mensagem de token inválido e a recuperação após reiniciar o backend.
 
 O serviço `mobile/src/services/agent-api.ts` envia o contrato e interpreta respostas/erros. `mobile/src/hooks/agent-session.tsx` partilha a configuração da ligação em memória e guarda localmente os resumos dos pedidos devolvidos pelo backend. Falhas de ligação sem resposta e pedidos rejeitados antes da execução não geram entradas. O token não usa variáveis `EXPO_PUBLIC_*`, armazenamento persistente ou logs. Esta integração destina-se ao Expo Go nativo; o navegador web não foi validado e o backend não configura CORS para esse destino.
 
@@ -343,7 +343,7 @@ LLM inicial escolhido pelo utilizador: `qwen3:8b`, executado localmente através
 
 ### Se a app devolver 404
 
-Confirma em `/docs` que existe `POST /agent/query`. Se apenas existir `/health`, para o servidor antigo com `Ctrl+C` e reinicia-o a partir de `backend/`:
+Confirma em `/docs` que existe `POST /agent/sessions`. Se apenas existir `/health`, para o servidor antigo com `Ctrl+C` e reinicia-o a partir de `backend/`:
 
 ```powershell
 Remove-Item Env:CALL2CART_API_TOKEN -ErrorAction SilentlyContinue
@@ -354,7 +354,7 @@ Introduz na app o mesmo token de `CALL2CART_API_TOKEN` no ficheiro. Um token inc
 
 ### Backend desligado: verificação rápida
 
-Antes de cada pedido ao agente, a app verifica `GET /health`, sem token, com timeout de 5 segundos. Se falhar, mostra um erro e não envia `POST /agent/query`. Após a verificação, a resposta do agente mantém o timeout de 7 minutos. Se o backend cair depois da verificação inicial, ainda pode haver uma espera maior. Não existe repetição automática.
+Antes de cada pedido ao agente, a app verifica `GET /health`. Depois, `POST /agent/sessions` inicia a execução e devolve HTTP `202` com o identificador da sessão. A app consulta `GET /agent/sessions/{id}` de dois em dois segundos, com o mesmo Bearer token. Para cancelar, a app envia `POST /agent/sessions/{id}/cancel` e continua a consultar até receber `cancelled`. O Histórico conserva a atividade registada até ao cancelamento. O backend conserva em memória a sessão ativa e até 32 sessões no total. Um reinício limpa essas sessões. A app guarda os resumos finais e a respetiva atividade localmente; em caso de falha breve de rede, volta a consultar o mesmo identificador.
 
 Validado com sete testes do cliente HTTP, incluindo timeout simulado da verificação inicial. O utilizador confirmou no iPhone que o erro aparece rapidamente com o backend desligado.
 

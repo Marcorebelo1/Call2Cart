@@ -6,6 +6,7 @@ import os
 from secrets import compare_digest
 from typing import Annotated, Literal
 from urllib.error import URLError
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -13,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent.artifacts import record_run
 from agent.orchestrator import run
-from agent.session import SessionReport, SessionSummary
+from agent.session import Activity, SessionReport, SessionSummary
 
 
 router = APIRouter(prefix="/agent", tags=["Agente"])
@@ -33,6 +34,29 @@ class AgentAnswer(BaseModel):
     status: Literal["completed"] = "completed"
     answer: str
     session: SessionSummary
+
+
+class SessionProgress(BaseModel):
+    id: str
+    status: Literal["running", "cancelling", "completed", "error", "cancelled"]
+    operations: list[Activity]
+    session: SessionSummary | None = None
+    run_id: str | None = None
+
+
+class AgentJob:
+    def __init__(self, text: str):
+        self.id = uuid4().hex
+        self.report = SessionReport(text, live=True)
+        self.result: SessionSummary | None = None
+        self.run_id: str | None = None
+        self.started = False
+        self.cancel_requested = False
+
+    def progress(self) -> SessionProgress:
+        status = self.result.status if self.result else "cancelling" if self.cancel_requested else "running"
+        return SessionProgress(id=self.id, status=status,
+                               operations=self.report.operations, session=self.result, run_id=self.run_id)
 
 
 def authorize(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> None:
@@ -62,23 +86,79 @@ async def query(body: AgentQuery, request: Request) -> AgentAnswer:
     if lock.locked():
         raise HTTPException(409, detail={"code": "agent_busy", "message": "O agente está a executar outro pedido."})
     async with lock:
-        run_id = None
-        report = SessionReport(body.text)
-        try:
-            # O mesmo gestor produz agent.md e debug/ para API e smoke tests.
-            with record_run("agent_query", logger, request=body.text, mode=body.mode,
-                            model="qwen3:8b") as run_dir:
-                run_id = run_dir.name
-                answer = await run(body.text, search=body.mode == "search", artifacts_dir=run_dir, report=report)
-            return AgentAnswer(run_id=run_id, answer=answer,
-                               session=report.finish(run_id, "completed", answer))
-        except Exception as error:
-            # O traceback fica no debug local; o cliente recebe apenas um erro estável.
-            timed_out = is_timeout(error)
-            message = "O agente excedeu o tempo disponível." if timed_out else "Não foi possível concluir o pedido."
-            raise HTTPException(504 if timed_out else 502, detail={
-                "code": "agent_timeout" if timed_out else "agent_failed",
-                "message": message,
-                "run_id": run_id,
-                "session": report.finish(run_id, "error", message).model_dump(mode="json") if run_id else None,
-            }) from error
+        return await execute(body, SessionReport(body.text))
+
+
+async def execute(body: AgentQuery, report: SessionReport, job: AgentJob | None = None) -> AgentAnswer:
+    run_id = None
+    session_id = job.id if job else None
+    try:
+        with record_run("agent_query", logger, request=body.text, mode=body.mode,
+                        model="qwen3:8b") as run_dir:
+            run_id = run_dir.name
+            if job:
+                job.run_id = run_id
+            answer = await run(body.text, search=body.mode == "search", artifacts_dir=run_dir, report=report)
+        return AgentAnswer(run_id=run_id, answer=answer,
+                           session=report.finish(session_id or run_id, "completed", answer))
+    except Exception as error:
+        timed_out = is_timeout(error)
+        message = "O agente excedeu o tempo disponível." if timed_out else "Não foi possível concluir o pedido."
+        summary_id = session_id or run_id
+        raise HTTPException(504 if timed_out else 502, detail={
+            "code": "agent_timeout" if timed_out else "agent_failed",
+            "message": message,
+            "run_id": run_id,
+            "session": report.finish(summary_id, "error", message).model_dump(mode="json") if summary_id else None,
+        }) from error
+
+
+async def run_job(body: AgentQuery, job: AgentJob, lock: asyncio.Lock) -> None:
+    job.started = True
+    try:
+        if not job.cancel_requested:
+            result = await execute(body, job.report, job)
+            job.result, job.run_id = result.session, result.run_id
+    except HTTPException as error:
+        job.result = SessionSummary.model_validate(error.detail["session"])
+        job.run_id = error.detail["run_id"]
+    finally:
+        if job.cancel_requested:
+            job.result = job.report.finish(job.id, "cancelled", "O pedido foi cancelado.")
+        lock.release()
+
+
+@router.post("/sessions", status_code=202, dependencies=[Depends(authorize)])
+async def start_session(body: AgentQuery, request: Request) -> SessionProgress:
+    state = request.app.state
+    lock: asyncio.Lock = state.agent_lock
+    if lock.locked():
+        raise HTTPException(409, detail={"code": "agent_busy", "message": "O agente está a executar outro pedido."})
+    await lock.acquire()
+    job = AgentJob(body.text)
+    if len(state.agent_jobs) >= 32:
+        del state.agent_jobs[next(iter(state.agent_jobs))]
+    state.agent_jobs[job.id] = job
+    state.agent_task = asyncio.create_task(run_job(body, job, lock))
+    return job.progress()
+
+
+@router.get("/sessions/{session_id}", dependencies=[Depends(authorize)])
+async def session_progress(session_id: str, request: Request) -> SessionProgress:
+    job = request.app.state.agent_jobs.get(session_id)
+    if job is None:
+        raise HTTPException(404, detail="Sessão indisponível.")
+    return job.progress()
+
+
+@router.post("/sessions/{session_id}/cancel", dependencies=[Depends(authorize)])
+async def cancel_session(session_id: str, request: Request) -> SessionProgress:
+    state = request.app.state
+    job = state.agent_jobs.get(session_id)
+    if job is None:
+        raise HTTPException(404, detail="Sessão indisponível.")
+    if job.result is None and not job.cancel_requested:
+        job.cancel_requested = True
+        if job.started:
+            state.agent_task.cancel()
+    return job.progress()

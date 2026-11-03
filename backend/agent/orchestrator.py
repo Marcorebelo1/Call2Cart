@@ -23,6 +23,17 @@ ACTIVITY = {
     "browser_type": "Vou pesquisar o produto.",
     "browser_click": "Vou ajustar as preferências de cookies.",
 }
+COMPLETED_ACTIVITY = {
+    "browser_navigate": "Abri o Continente.",
+    "browser_snapshot": "Consultei a página.",
+    "browser_type": "Submeti a pesquisa do produto.",
+    "browser_click": "Ajustei as preferências de cookies.",
+}
+LIVE_PROMPT = """
+Ao chamar uma ferramenta, inclui em content uma frase curta em português, na
+primeira pessoa, que possa ser mostrada se a ação tiver sucesso. Descreve só essa
+ação, sem antecipar resultados, incluir dados pessoais ou expor raciocínio.
+"""
 SYSTEM_PROMPT = """És o assistente Call2Cart. Responde em português.
 Abre https://www.continente.pt/ e observa a página antes de responder.
 Obtém browser_snapshot com {} depois de cada navegação ou interação.
@@ -87,7 +98,9 @@ async def run(request: str, *, search: bool = False, artifacts_dir: Path | None 
                     "name": tool.name, "description": tool.description or "", "parameters": schema}})
             logger.info("Ferramentas disponíveis ao LLM: %s", sorted(available))
             trace.write("**Ferramentas disponíveis:** " + ", ".join(f"`{name}`" for name in sorted(available)))
-            messages = [{"role": "system", "content": SYSTEM_PROMPT + (SEARCH_PROMPT if search else "")},
+            live = report is not None and report.live
+            messages = [{"role": "system", "content": SYSTEM_PROMPT + (SEARCH_PROMPT if search else "")
+                         + (LIVE_PROMPT if live else "")},
                         {"role": "user", "content": request}]
             policy = SearchPolicy()
             corrections = 0
@@ -165,7 +178,7 @@ async def run(request: str, *, search: bool = False, artifacts_dir: Path | None 
                     trace.write("**Validação do backend:** ação bloqueada por repetição excessiva.")
                     raise RuntimeError("O modelo repetiu a mesma ação sem concluir.")
                 trace.write("**Validação do backend:** ação autorizada.")
-                if report is not None:
+                if report is not None and not live:
                     report.add_activity(ACTIVITY[name])
                 started = perf_counter()
                 result = await session.call_tool(name, arguments)
@@ -175,11 +188,23 @@ async def run(request: str, *, search: bool = False, artifacts_dir: Path | None 
                     trace.write("**Resultado:** a ferramenta falhou ou não devolveu texto.")
                     raise RuntimeError(f"A ferramenta {name} falhou ou não devolveu texto.")
                 policy.observe(name, text)
+                if report is not None and live:
+                    content = assistant.get("content")
+                    description = " ".join(content.split()) if isinstance(content, str) else ""
+                    fallback = "Consultei os resultados da pesquisa." if name == "browser_snapshot" and policy.results_read else COMPLETED_ACTIVITY[name]
+                    report.add_activity(description if 0 < len(description) <= 160 else fallback)
                 trace.result(name, text, perf_counter() - started, results_read=policy.results_read)
                 # Conserva as chamadas mas substitui resultados antigos volumosos.
                 for previous in messages:
                     if previous["role"] == "tool":
                         previous["content"] = "[Observação anterior substituída pela mais recente.]"
-                messages.append({"role": "tool", "tool_name": name,
-                                 "content": compact_snapshot(text)})
+                observation = compact_snapshot(text)
+                if search and name == "browser_snapshot" and not policy.searched:
+                    controls = policy.search_controls()
+                    if controls:
+                        observation = ("Controlos observados para continuar o pedido de pesquisa:\n" + controls
+                                       + "\nEscolhe uma ferramenta. Para pesquisar, usa apenas o nome do produto "
+                                         "pedido como text e submit=true. Se os cookies impedirem a pesquisa, "
+                                         "usa uma opção de consentimento observada.")
+                messages.append({"role": "tool", "tool_name": name, "content": observation})
             raise RuntimeError("O modelo excedeu o limite de passos.")

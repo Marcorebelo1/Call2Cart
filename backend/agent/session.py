@@ -34,7 +34,7 @@ class SessionSummary(BaseModel):
     id: str
     started_at: datetime
     duration_ms: int
-    status: Literal["completed", "error"]
+    status: Literal["completed", "error", "cancelled"]
     request: str
     description: str
     products: list[Product]
@@ -43,8 +43,9 @@ class SessionSummary(BaseModel):
 
 
 class SessionReport:
-    def __init__(self, request: str):
+    def __init__(self, request: str, *, live: bool = False):
         self.request = request
+        self.live = live
         self.started_at = datetime.now(timezone.utc)
         self.started = perf_counter()
         self.operations: list[Activity] = []
@@ -56,7 +57,7 @@ class SessionReport:
     def add_activity(self, description: str) -> None:
         self.operations.append(Activity(elapsed_ms=self.elapsed_ms(), description=description))
 
-    def finish(self, run_id: str, status: Literal["completed", "error"], description: str) -> SessionSummary:
+    def finish(self, run_id: str, status: Literal["completed", "error", "cancelled"], description: str) -> SessionSummary:
         return SessionSummary(id=run_id, started_at=self.started_at, duration_ms=self.elapsed_ms(),
                               status=status, request=self.request, description=description,
                               products=self.products, operations=self.operations)
@@ -73,7 +74,7 @@ def read_final_answer(content: str, snapshot: str, report: SessionReport) -> str
     if not isinstance(answer, str) or not answer.strip():
         return ""
     activity = data.get("activity")
-    if isinstance(activity, list) and len(activity) == len(report.operations):
+    if not report.live and isinstance(activity, list) and len(activity) == len(report.operations):
         for operation, entry in zip(report.operations, activity):
             description = " ".join(entry.split()) if isinstance(entry, str) else ""
             if 0 < len(description) <= 160:

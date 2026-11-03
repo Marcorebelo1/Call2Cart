@@ -9,6 +9,12 @@ from agent.session import SessionReport, read_final_answer
 
 
 class AgentSessionTests(unittest.TestCase):
+    def test_final_answer_does_not_rewrite_live_activity(self):
+        report = SessionReport("Procura arroz.", live=True)
+        report.add_activity("Abri o Continente.")
+        read_final_answer('{"answer":"Feito.","activity":["Outra descrição."]}', "", report)
+        self.assertEqual(report.operations[0].description, "Abri o Continente.")
+
     def test_only_observed_products_are_recorded(self):
         report = SessionReport("Procura arroz.")
         report.add_activity("Vou consultar o conteúdo da página.")
@@ -42,7 +48,8 @@ class AgentSessionTests(unittest.TestCase):
 class AgentSessionFlowTests(unittest.IsolatedAsyncioTestCase):
     async def test_report_is_requested_after_observing_search_results(self):
         home = "- Page URL: https://www.continente.pt/\n"
-        snapshots = [home, home + '- combobox "Pesquisar produtos" [ref=e8]', home,
+        snapshots = [home, home + '- combobox "Pesquisar produtos" [ref=e8]\n'
+                     '- heading "Campanha de Natal"\n' + '- link "Promoção"\n' * 300, home,
                      home + '- Page Title: Resultados\n- link "Arroz agulha":\n'
                      '  - /url: /produto/arroz.html\n  - text: "2,00€"']
         browser = SimpleNamespace(
@@ -73,9 +80,15 @@ class AgentSessionFlowTests(unittest.IsolatedAsyncioTestCase):
             "activity": ["Abri o Continente.", "Observei a página.", "Pesquisei arroz.", "Li os resultados."],
         })})
         report = SessionReport("Procura arroz.")
-        with patch("agent.orchestrator.connect", connect), patch(
-            "agent.orchestrator.chat", side_effect=[{"message": decision} for decision in decisions]
-        ) as chat:
+        def decide(messages, tools, **kwargs):
+            decision = decisions.pop(0)
+            if decision.get("tool_calls", [{}])[0].get("function", {}).get("name") == "browser_type":
+                observation = messages[-1]["content"]
+                self.assertIn('[ref=e8]', observation)
+                self.assertNotIn("Campanha de Natal", observation)
+            return {"message": decision}
+
+        with patch("agent.orchestrator.connect", connect), patch("agent.orchestrator.chat", side_effect=decide) as chat:
             answer = await run(report.request, search=True, report=report)
 
         self.assertEqual(answer, "Encontrei arroz agulha a 2,00€.")

@@ -1,14 +1,14 @@
 import { createContext, type PropsWithChildren, useContext, useRef, useState } from 'react';
 
-import { AgentApiError, queryAgent } from '@/services/agent-api';
+import { AgentApiError, followAgent } from '@/services/agent-api';
 import { useAgentSpeech } from '@/hooks/use-agent-speech';
-import { loadHistory, saveHistory, type SessionSummary } from '@/services/session-history';
+import { loadHistory, saveHistory, type Activity, type SessionSummary } from '@/services/session-history';
 
 type QueryState =
   | { status: 'idle' }
-  | { status: 'processing'; request: string }
-  | { status: 'completed'; request: string; answer: string; runId: string }
-  | { status: 'error'; request: string; message: string; runId?: string };
+  | { status: 'processing'; request: string; operations: Activity[]; reconnecting: boolean; cancelling?: boolean }
+  | { status: 'completed'; request: string; answer: string; sessionId: string; operations: Activity[]; runId?: string }
+  | { status: 'error' | 'cancelled'; request: string; message: string; sessionId?: string; operations?: Activity[]; runId?: string };
 
 function useSessionState() {
   // Memória da app apenas: não persiste o token nem o inclui nos artefactos.
@@ -26,9 +26,27 @@ function useSessionState() {
   });
   const speech = useAgentSpeech();
   const pending = useRef(false);
+  const cancelRequest = useRef<(() => Promise<void>) | null>(null);
+  const [canCancel, setCanCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
 
-  async function remember(session?: SessionSummary) {
-    if (!session) return;
+  async function cancel() {
+    const request = cancelRequest.current;
+    if (!request || cancelling) return;
+    setCancelling(true);
+    setCancelError('');
+    try {
+      await request();
+    } catch {
+      if (cancelRequest.current === request) {
+        setCancelling(false);
+        setCancelError('Não foi possível confirmar o cancelamento. Podes tentar novamente.');
+      }
+    }
+  }
+
+  async function remember(session: SessionSummary) {
     const sessions = [session, ...history.sessions.filter((item) => item.id !== session.id)];
     let error = '';
     try {
@@ -44,24 +62,36 @@ function useSessionState() {
     pending.current = true;
     speech.stop();
     const request = text.trim();
-    setQuery({ status: 'processing', request });
+    setQuery({ status: 'processing', request, operations: [], reconnecting: false });
     try {
-      const answer = await queryAgent(address, token, request);
-      await remember(answer.session);
-      setQuery({ status: 'completed', request, answer: answer.answer, runId: answer.run_id });
-      // A conclusão HTTP inicia a voz uma vez; navegar para o Resumo não a repete.
-      void speech.read(answer.answer);
+      const { session, runId } = await followAgent(address, token, request, (progress) => {
+        setQuery({ status: 'processing', request, ...progress });
+      }, (cancel) => {
+        cancelRequest.current = cancel;
+        setCanCancel(true);
+      });
+      await remember(session);
+      const result = { request, sessionId: session.id, operations: session.operations, runId };
+      if (session.status !== 'completed') {
+        setQuery({ ...result, status: session.status, message: session.description });
+      } else {
+        setQuery({ ...result, status: 'completed', answer: session.description });
+        void speech.read(session.description);
+      }
     } catch (error) {
-      if (error instanceof AgentApiError) await remember(error.session);
       setQuery({ status: 'error', request,
-        message: error instanceof AgentApiError ? error.message : 'Não foi possível concluir o pedido.',
-        runId: error instanceof AgentApiError ? error.runId : undefined });
+        message: error instanceof AgentApiError ? error.message : 'Não foi possível concluir o pedido.' });
     } finally {
       pending.current = false;
+      cancelRequest.current = null;
+      setCanCancel(false);
+      setCancelling(false);
+      setCancelError('');
     }
   }
 
-  return { address, setAddress, token, setToken, text, setText, query, send, speech, history };
+  return { address, setAddress, token, setToken, text, setText, query, send, speech, history,
+    cancel, canCancel, cancelling, cancelError };
 }
 
 const AgentSession = createContext<ReturnType<typeof useSessionState> | null>(null);

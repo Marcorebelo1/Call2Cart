@@ -20,14 +20,14 @@ export function useAgentSpeech() {
     });
   }, []);
 
-  const read = useCallback(async (value: string) => {
+  const read = useCallback(async (value: string, { manual = false } = {}) => {
     const current = ++generation.current;
     setSpeaking(false);
     setError(undefined);
     try {
       // speak() acrescenta à fila; stop() evita sobrepor respostas e repetições.
       await Speech.stop();
-      if (generation.current !== current || mutedRef.current || AppState.currentState !== 'active') return;
+      if (generation.current !== current || (!manual && mutedRef.current) || AppState.currentState !== 'active') return;
       const text = speechText(value);
       if (!text) return;
       if (text.length > Speech.maxSpeechInputLength) {

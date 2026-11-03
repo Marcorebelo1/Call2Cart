@@ -12,12 +12,16 @@ import { AgentResult } from '@/components/agent-result';
 import { SpeechControls } from '@/components/speech-controls';
 import { VoiceInput } from '@/components/voice-input';
 import { useVoiceInput } from '@/hooks/use-voice-input';
+import { elapsedTime } from '@/services/session-history';
 
 export default function CallScreen() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = HomeColors[scheme];
-  const { address, token, text: request, setText, query, send, speech } = useAgentSession();
+  const { address, token, text: request, setText, query, send, speech, cancel, canCancel, cancelling, cancelError } = useAgentSession();
   const processing = query.status === 'processing';
+  const stopping = cancelling || (processing && query.cancelling);
+  const operations = query.status === 'idle' ? [] : query.operations ?? [];
+  const latest = operations.at(-1);
   const voice = useVoiceInput(address, token, setText, speech.stop);
   const inputLocked = processing || voice.busy;
   const connectionConfigured = Boolean(address.trim() && token.trim());
@@ -62,7 +66,7 @@ export default function CallScreen() {
               </View>
               <ThemedText accessibilityRole="header" style={[styles.title, text]}>O teu assistente</ThemedText>
               <ThemedText accessibilityLiveRegion="polite" style={[styles.subtitle, secondary]}>
-                {voice.busy ? 'A preparar o teu pedido por voz' : processing ? 'A processar' : query.status === 'completed' ? 'Concluído' : query.status === 'error' ? 'Erro' : 'Fala ou escreve o teu pedido'}
+                {voice.busy ? 'A preparar o teu pedido por voz' : processing ? (stopping ? 'A cancelar' : 'A processar') : query.status === 'completed' ? 'Concluído' : query.status === 'error' ? 'Erro' : query.status === 'cancelled' ? 'Cancelado' : 'Fala ou escreve o teu pedido'}
               </ThemedText>
             </View>
 
@@ -95,30 +99,52 @@ export default function CallScreen() {
                     {processing
                       ? <ActivityIndicator color={colors.background} />
                       : <SymbolView name={{ ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' }} size={16} tintColor={colors.background} />}
-                    <ThemedText style={[styles.sendLabel, { color: colors.background }]}>{processing ? 'A processar…' : 'Enviar'}</ThemedText>
+                    <ThemedText style={[styles.sendLabel, { color: colors.background }]}>{processing ? (stopping ? 'A cancelar…' : 'A processar…') : 'Enviar'}</ThemedText>
                   </Pressable>
+                  {processing && canCancel && (
+                    <Pressable accessibilityRole="button" disabled={stopping}
+                      accessibilityState={{ disabled: stopping, busy: stopping }}
+                      onPress={() => { Keyboard.dismiss(); void cancel(); }}
+                      style={({ pressed }) => [styles.cancel, stopping && styles.disabled, pressed && styles.pressed]}>
+                      <ThemedText style={[styles.sendLabel, text]}>Cancelar pedido</ThemedText>
+                    </Pressable>
+                  )}
                 </View>
+                {!!cancelError && <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>{cancelError}</ThemedText>}
               </FrostedSurface>
-              <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, styles.scope, secondary]}>
-                {processing ? 'À espera da resposta do assistente. Pode demorar alguns minutos.' : 'Pesquisa de produtos · Sem alterações ao carrinho'}
-              </ThemedText>
+              {processing || latest ? (
+                <FrostedSurface style={styles.liveActivity}>
+                  <ThemedText style={[styles.disclaimer, secondary]}>Atividade do agente</ThemedText>
+                  <ThemedText accessibilityLiveRegion="polite" style={[styles.activityMessage, text]}>
+                    {latest ? `${elapsedTime(latest.elapsed_ms)} · ${latest.description}` : 'A preparar o pedido…'}
+                  </ThemedText>
+                  {operations.slice(0, -1).reverse().map((operation, index) => (
+                    <ThemedText key={operations.length - index - 2} style={[styles.disclaimer, secondary]}>
+                      {elapsedTime(operation.elapsed_ms)} · {operation.description}
+                    </ThemedText>
+                  ))}
+                  {processing && query.reconnecting && <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>
+                    A restabelecer a ligação…
+                  </ThemedText>}
+                </FrostedSurface>
+              ) : <ThemedText style={[styles.disclaimer, styles.scope, secondary]}>
+                Pesquisa de produtos · Sem alterações ao carrinho
+              </ThemedText>}
               <SpeechControls disabled={voice.busy} />
               <AgentResult />
             </View>
             </View>
+            <View style={styles.footer}>
+              <FrostedSurface style={styles.controls}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Terminar e ver resumo" disabled={inputLocked} accessibilityState={{ disabled: inputLocked }} onPress={endCall} style={({ pressed }) => [styles.control, inputLocked && styles.disabled, pressed && styles.pressed]}>
+                  <View style={[styles.controlIcon, styles.endIcon]}>
+                    <SymbolView name={{ ios: 'phone.down.fill', android: 'call_end', web: 'call_end' }} size={27} tintColor="#FFFFFF" />
+                  </View>
+                  <ThemedText style={[styles.controlLabel, text]}>Terminar</ThemedText>
+                </Pressable>
+              </FrostedSurface>
+            </View>
           </ScrollView>
-
-          <View style={styles.footer}>
-            <FrostedSurface style={styles.controls}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Terminar e ver resumo" disabled={inputLocked} accessibilityState={{ disabled: inputLocked }} onPress={endCall} style={({ pressed }) => [styles.control, inputLocked && styles.disabled, pressed && styles.pressed]}>
-                <View style={[styles.controlIcon, styles.endIcon]}>
-                  <SymbolView name={{ ios: 'phone.down.fill', android: 'call_end', web: 'call_end' }} size={27} tintColor="#FFFFFF" />
-                </View>
-                <ThemedText style={[styles.controlLabel, text]}>Terminar</ThemedText>
-              </Pressable>
-            </FrostedSurface>
-          </View>
-          {processing && <ThemedText style={[styles.waitNote, secondary]}>Espera pela resposta para terminar. A API ainda não permite cancelar a tarefa.</ThemedText>}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </SafeAreaProvider>
@@ -144,10 +170,12 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, minHeight: 84, textAlignVertical: 'top' },
   composerFooter: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   send: { minHeight: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 15, paddingVertical: 8 },
+  cancel: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
   sendLabel: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   disabled: { opacity: 0.45 },
   scope: { textAlign: 'center' },
-  waitNote: { textAlign: 'center', fontSize: 12, paddingHorizontal: 24, paddingBottom: 10 },
+  liveActivity: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
+  activityMessage: { fontSize: 15, lineHeight: 22 },
   disclaimer: { fontSize: 12, lineHeight: 18, marginTop: 4 },
   footer: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 12, paddingTop: 12 },
   controls: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 8, paddingVertical: 16, gap: 4 },

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 
 import { ExternalLink } from '@/components/external-link';
@@ -7,7 +8,10 @@ import { HomeColors } from '@/constants/home-theme';
 import type { DemoSession } from '@/constants/demo-sessions';
 import { elapsedTime, sessionDate, sessionStatus, sessionTime, type SessionSummary } from '@/services/session-history';
 
-export function SessionDetails({ session }: { session: SessionSummary | DemoSession }) {
+export function SessionDetails({ session, requestActions }: {
+  session: SessionSummary | DemoSession;
+  requestActions?: ReactNode;
+}) {
   const colors = HomeColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
   const text = { color: colors.text };
   const secondary = { color: colors.secondary };
@@ -23,7 +27,6 @@ export function SessionDetails({ session }: { session: SessionSummary | DemoSess
         <ThemedText accessibilityRole="header" style={[styles.title, text]}>{demo ? session.title : 'Detalhes do pedido'}</ThemedText>
         <ThemedText style={[styles.meta, secondary]}>{sessionDate(date)} · {sessionTime(date)}</ThemedText>
         <ThemedText style={[styles.body, text]}>{status} · {duration}</ThemedText>
-        {!demo && <ThemedText selectable style={[styles.meta, secondary]}>{session.id}</ThemedText>}
       </View>
 
       <View style={styles.section}>
@@ -31,6 +34,7 @@ export function SessionDetails({ session }: { session: SessionSummary | DemoSess
         <FrostedSurface style={styles.card}>
           <ThemedText style={[styles.body, text]}>“{session.request}”</ThemedText>
           <ThemedText selectable style={[styles.body, secondary]}>{demo ? session.note : session.description}</ThemedText>
+          {requestActions}
         </FrostedSurface>
       </View>
 
