@@ -4,6 +4,8 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from llm.ollama_client import MODEL
+
 
 class AgentTrace:
     def __init__(self, directory: Path | None, request: str):
@@ -14,7 +16,7 @@ class AgentTrace:
             self.path.write_text(
                 "# Percurso do agente\n\n"
                 f"**Pedido:** {request}\n\n"
-                "**Modelo:** qwen3:8b\n\n"
+                f"**Modelo:** {MODEL}\n\n"
                 f"**Início (UTC):** {datetime.now(timezone.utc).isoformat(timespec='seconds')}\n\n",
                 encoding="utf-8",
             )

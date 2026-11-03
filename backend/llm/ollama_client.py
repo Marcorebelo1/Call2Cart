@@ -5,17 +5,24 @@ from typing import Any
 from urllib.request import Request, urlopen
 
 
+MODEL = "qwen3:8b"
+#MODEL = "gpt-oss:20b"  # Descomenta para testar em CPU.
+
+
 def chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *,
          response_schema: dict[str, Any] | None = None) -> dict[str, Any]:
     # Envia o histórico e as descrições das ferramentas; o modelo não as executa.
     payload = {
-        "model": "qwen3:8b",
+        "model": MODEL,
         "messages": messages,
         "tools": tools,
         "stream": False,
         "think": False,
         "options": {"temperature": 0, "num_predict": 1024, "num_ctx": 8192},
     }
+    if MODEL == "gpt-oss:20b":
+        payload["think"] = "low"
+        payload["options"]["num_gpu"] = 0  # Evita o erro CUDA observado neste PC.
     if response_schema is not None:
         payload["format"] = response_schema
     request = Request(

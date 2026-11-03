@@ -115,6 +115,15 @@ export function useAgentSpeech() {
     // Voltar a ativar o som não reinicia uma resposta que o utilizador interrompeu.
   }, [stop]);
 
+  const resetCallAudio = useCallback(() => {
+    void stop();
+    setError(undefined);
+    mutedRef.current = false;
+    setMuted(false);
+    speakerRef.current = false;
+    setSpeaker(false);
+  }, [stop]);
+
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') stop();
@@ -127,5 +136,5 @@ export function useAgentSpeech() {
     };
   }, [releaseRoute, stop]);
 
-  return { muted, speaking, error, stop, toggleMuted, read, speaker, toggleSpeaker };
+  return { muted, speaking, error, stop, toggleMuted, read, speaker, toggleSpeaker, resetCallAudio };
 }

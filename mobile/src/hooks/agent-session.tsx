@@ -1,4 +1,4 @@
-import { createContext, type PropsWithChildren, useContext, useRef, useState } from 'react';
+import { createContext, type PropsWithChildren, useCallback, useContext, useRef, useState } from 'react';
 
 import { AgentApiError, followAgent } from '@/services/agent-api';
 import { useAgentSpeech } from '@/hooks/use-agent-speech';
@@ -10,12 +10,14 @@ type QueryState =
   | { status: 'completed'; request: string; answer: string; sessionId: string; operations: Activity[]; runId?: string }
   | { status: 'error' | 'cancelled'; request: string; message: string; sessionId?: string; operations?: Activity[]; runId?: string };
 
+const initialRequest = 'Procura leite meio-gordo no Continente e mostra duas opções com preço.';
+
 function useSessionState() {
   // Memória da app apenas: não persiste o token nem o inclui nos artefactos.
   const [address, setAddress] = useState('http://192.168.68.104:8000');
   // Valor demonstrativo pedido para testes locais.
   const [token, setToken] = useState('123');
-  const [text, setText] = useState('Procura leite meio-gordo no Continente e mostra duas opções com preço.');
+  const [text, setText] = useState(initialRequest);
   const [query, setQuery] = useState<QueryState>({ status: 'idle' });
   const [history, setHistory] = useState(() => {
     try {
@@ -30,6 +32,14 @@ function useSessionState() {
   const [canCancel, setCanCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  const { resetCallAudio } = speech;
+
+  const resetCall = useCallback(() => {
+    if (pending.current) return;
+    setText(initialRequest);
+    setQuery({ status: 'idle' });
+    resetCallAudio();
+  }, [resetCallAudio]);
 
   async function cancel() {
     const request = cancelRequest.current;
@@ -91,7 +101,7 @@ function useSessionState() {
   }
 
   return { address, setAddress, token, setToken, text, setText, query, send, speech, history,
-    cancel, canCancel, cancelling, cancelError };
+    cancel, canCancel, cancelling, cancelError, resetCall };
 }
 
 const AgentSession = createContext<ReturnType<typeof useSessionState> | null>(null);

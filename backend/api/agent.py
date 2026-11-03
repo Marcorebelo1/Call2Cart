@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from agent.artifacts import record_run
 from agent.orchestrator import run
 from agent.session import Activity, SessionReport, SessionSummary
+from llm.ollama_client import MODEL
 
 
 router = APIRouter(prefix="/agent", tags=["Agente"])
@@ -94,7 +95,7 @@ async def execute(body: AgentQuery, report: SessionReport, job: AgentJob | None 
     session_id = job.id if job else None
     try:
         with record_run("agent_query", logger, request=body.text, mode=body.mode,
-                        model="qwen3:8b") as run_dir:
+                        model=MODEL) as run_dir:
             run_id = run_dir.name
             if job:
                 job.run_id = run_id

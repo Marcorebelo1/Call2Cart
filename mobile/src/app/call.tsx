@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,7 +18,7 @@ import { elapsedTime } from '@/services/session-history';
 export default function CallScreen() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = HomeColors[scheme];
-  const { address, token, text: request, setText, query, send, speech, cancel, canCancel, cancelling, cancelError } = useAgentSession();
+  const { address, token, text: request, setText, query, send, speech, cancel, canCancel, cancelling, cancelError, resetCall } = useAgentSession();
   const processing = query.status === 'processing';
   const stopping = cancelling || (processing && query.cancelling);
   const operations = query.status === 'idle' ? [] : query.operations ?? [];
@@ -26,6 +26,11 @@ export default function CallScreen() {
   const voice = useVoiceInput(address, token, setText, speech.stop);
   const [micMuted, setMicMuted] = useState(false);
   const [micNotice, setMicNotice] = useState(false);
+  useFocusEffect(useCallback(() => {
+    resetCall();
+    setMicMuted(false);
+    setMicNotice(false);
+  }, [resetCall]));
   const inputLocked = processing || voice.busy;
   const connectionConfigured = Boolean(address.trim() && token.trim());
   const text = { color: colors.text };

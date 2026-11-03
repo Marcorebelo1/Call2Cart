@@ -10,7 +10,7 @@ from time import perf_counter
 from agent.guardrails import SearchPolicy, compact_snapshot
 from agent.session import AgentReportContent, SessionReport, read_final_answer
 from agent.trace import AgentTrace
-from llm.ollama_client import chat
+from llm.ollama_client import MODEL, chat
 from mcp_client import connect
 
 
@@ -110,7 +110,7 @@ async def run(request: str, *, search: bool = False, artifacts_dir: Path | None 
             for step in range(1, 17 if search else 7):
                 if len(json.dumps(messages, ensure_ascii=False)) > 26000:
                     raise RuntimeError("O histórico excedeu o limite de contexto deste teste.")
-                logger.info("Passo %s: a consultar qwen3:8b...", step)
+                logger.info("Passo %s: a consultar %s...", step, MODEL)
                 started = perf_counter()
                 complete = policy.fresh and (policy.results_read if search else True)
                 if complete and report is not None:

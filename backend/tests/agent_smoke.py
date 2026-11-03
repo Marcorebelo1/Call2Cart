@@ -1,4 +1,4 @@
-"""Testa decisões reais do Qwen com ferramentas de leitura descobertas por MCP."""
+"""Testa decisões do modelo local com ferramentas de leitura descobertas por MCP."""
 
 import argparse
 import asyncio
@@ -6,6 +6,7 @@ import logging
 
 from agent.orchestrator import run
 from agent.artifacts import record_run
+from llm.ollama_client import MODEL
 
 
 if __name__ == "__main__":
@@ -20,7 +21,7 @@ if __name__ == "__main__":
     if arguments.search:
         request = f"Procura {arguments.search} no Continente e mostra até duas opções com preço e link."
     logger = logging.getLogger("agent")
-    with record_run("agent_smoke", logger, request=request, model="qwen3:8b",
+    with record_run("agent_smoke", logger, request=request, model=MODEL,
                     search=bool(arguments.search)) as run_dir:
         # A mesma pasta segue até ao cliente e ao proxy para reunir todos os artefactos.
         asyncio.run(run(request, search=bool(arguments.search), artifacts_dir=run_dir))

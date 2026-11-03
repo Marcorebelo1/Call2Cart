@@ -1,11 +1,11 @@
-"""Verifica uma chamada de ferramenta e a resposta final do Qwen3 local."""
+"""Verifica uma chamada de ferramenta e a resposta final do modelo local."""
 
 import json
 import logging
 import re
 from time import perf_counter
 
-from llm.ollama_client import chat
+from llm.ollama_client import MODEL, chat
 from agent.artifacts import record_run
 
 
@@ -74,5 +74,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     # O teste sem browser também tem uma pasta independente para cada execução.
-    with record_run("ollama_smoke", logger, model="qwen3:8b", think=False):
+    with record_run("ollama_smoke", logger, model=MODEL):
         main()
