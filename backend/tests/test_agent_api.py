@@ -55,6 +55,11 @@ class AgentApiTests(unittest.TestCase):
             return error.code, json.load(error)
 
     def test_success_passes_text_and_creates_artifacts(self):
+        async def completed_agent(*args, report, **kwargs):
+            report.add_activity("Vou consultar os resultados.")
+            return "Resposta simulada."
+
+        self.runner.side_effect = completed_agent
         status, body = self.request({"text": "  Procura arroz.  "})
         self.assertEqual(status, 200)
         self.assertEqual(body["answer"], "Resposta simulada.")
@@ -63,6 +68,16 @@ class AgentApiTests(unittest.TestCase):
         self.assertTrue(self.runner.call_args.kwargs["search"])
         run_dir = self.runner.call_args.kwargs["artifacts_dir"]
         self.assertEqual(run_dir.name, body["run_id"])
+        session = body["session"]
+        self.assertEqual(session["id"], body["run_id"])
+        self.assertEqual(session["status"], "completed")
+        self.assertEqual(session["request"], "Procura arroz.")
+        self.assertEqual(session["description"], body["answer"])
+        self.assertEqual(session["cart"], [])
+        operation, = session["operations"]
+        self.assertEqual(operation["description"], "Vou consultar os resultados.")
+        self.assertLessEqual(0, operation["elapsed_ms"])
+        self.assertLessEqual(operation["elapsed_ms"], session["duration_ms"])
         metadata = (run_dir / "debug" / "run.json").read_text(encoding="utf-8")
         self.assertEqual(json.loads(metadata)["status"], "success")
         self.assertNotIn(self.token, metadata)
@@ -97,6 +112,8 @@ class AgentApiTests(unittest.TestCase):
         self.assertEqual(body["detail"]["code"], "agent_failed")
         self.assertNotIn("detalhe interno", json.dumps(body))
         self.assertIsNotNone(body["detail"]["run_id"])
+        self.assertEqual(body["detail"]["session"]["status"], "error")
+        self.assertEqual(body["detail"]["session"]["id"], body["detail"]["run_id"])
         self.runner.side_effect = None
         self.assertEqual(self.request({"text": "outra tentativa"})[0], 200)
 

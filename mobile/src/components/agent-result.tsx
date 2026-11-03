@@ -21,7 +21,6 @@ export function AgentResult() {
       <ThemedText selectable style={{ color: colors.text }}>run_id: {query.runId}</ThemedText>
       <ThemedText selectable style={{ color: colors.secondary }}>No PC: backend/tests/artifacts/{query.runId}/agent.md</ThemedText>
     </View>}
-    <ThemedText style={{ color: colors.secondary }}>Resultado guardado apenas enquanto a app estiver aberta.</ThemedText>
   </FrostedSurface>;
 }
 

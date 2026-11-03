@@ -5,7 +5,8 @@ from typing import Any
 from urllib.request import Request, urlopen
 
 
-def chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
+def chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *,
+         response_schema: dict[str, Any] | None = None) -> dict[str, Any]:
     # Envia o histórico e as descrições das ferramentas; o modelo não as executa.
     payload = {
         "model": "qwen3:8b",
@@ -15,6 +16,8 @@ def chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[st
         "think": False,
         "options": {"temperature": 0, "num_predict": 1024, "num_ctx": 8192},
     }
+    if response_schema is not None:
+        payload["format"] = response_schema
     request = Request(
         "http://127.0.0.1:11434/api/chat",
         data=json.dumps(payload).encode("utf-8"),

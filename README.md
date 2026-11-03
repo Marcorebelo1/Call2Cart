@@ -78,7 +78,7 @@ Abre o [Swagger local](http://127.0.0.1:8000/docs), clica em **Authorize**, intr
 
 ```json
 {
-  "text": "Procura leite meio-gordo no Continente e mostra duas opções com preço e link.",
+  "text": "Procura leite meio-gordo no Continente e mostra duas opções com preço.",
   "mode": "search"
 }
 ```
@@ -91,11 +91,24 @@ O pedido espera pela tarefa terminar. A resposta de sucesso tem HTTP `200` e est
 {
   "run_id": "02_11_2026_12-05-01_agent_query_7f645b48",
   "status": "completed",
-  "answer": "Resposta textual baseada no conteúdo observado."
+  "answer": "Não encontrei produtos nesta pesquisa.",
+  "session": {
+    "id": "02_11_2026_12-05-01_agent_query_7f645b48",
+    "started_at": "2026-11-02T12:05:01Z",
+    "duration_ms": 18432,
+    "status": "completed",
+    "request": "Procura um produto no Continente.",
+    "description": "Não encontrei produtos nesta pesquisa.",
+    "products": [],
+    "cart": [],
+    "operations": [
+      { "elapsed_ms": 2300, "description": "Vou abrir o Continente." }
+    ]
+  }
 }
 ```
 
-O relato fica em `backend/tests/artifacts/<run_id>/agent.md`, com `debug/` ao lado. O cliente recebe só o identificador, sem caminhos locais ou tracebacks. Os erros usam `detail.code`, `detail.message` e, quando a execução já começou, `detail.run_id`:
+O relato fica em `backend/tests/artifacts/<run_id>/agent.md`, com `debug/` ao lado. O cliente recebe a resposta e um resumo da execução em `session`, com data UTC (`started_at`), duração (`duration_ms`), estado, pedido, descrição, produtos, carrinho e atividade. Os tempos das operações são relativos ao início (`elapsed_ms`). Os erros usam `detail.code`, `detail.message` e, quando a execução já começou, `detail.run_id` e `detail.session`:
 
 | HTTP | Situação |
 | --- | --- |
@@ -185,12 +198,12 @@ O segundo comando mostra o token apenas no teu terminal para o introduzires no i
 4. No separador Definições, introduz `http://<IPv4-Wi-Fi-do-PC>:8000` e o token do terminal. O IP observado em 2 de novembro foi `192.168.68.104`; confirma com `ipconfig`, pois pode mudar. PC e iPhone devem estar na mesma rede confiável.
 5. Na Chamada, escreve «Procura leite meio-gordo no Continente e mostra duas opções com preço e link.» e toca em **Enviar pedido**.
 6. Confirma **A processar**, depois **Concluído** com a resposta e `run_id`, ou **Erro** com uma mensagem concreta. Não são simuladas etapas intermédias. Confere a resposta com `backend/tests/artifacts/<run_id>/agent.md` no PC.
-7. Toca em **Terminar**: o Resumo deve mostrar o mesmo pedido, resposta e identificador. Voltar à Chamada conserva a configuração e o resultado na memória. Fechar/recarregar a app perde estes dados; ainda não existe histórico real persistente.
+7. Toca em **Terminar** para ver o resumo do último pedido. Abre **Histórico** e toca numa entrada para consultar os detalhes. Fecha e reabre a app para confirmar que o resumo e o histórico continuam disponíveis. A configuração da ligação é mantida em memória.
 8. Testa um token errado (erro de autorização) e um endereço indisponível (erro de rede). Corrige os campos em Definições e envia novamente. Se houver perda de ligação após o envio, verifica primeiro no PC se a tarefa terminou, pois não há repetição automática nem cancelamento remoto.
 
 Durante o processamento, os campos, o envio e o botão Terminar estão bloqueados. A espera HTTP tem um limite de sete minutos; o timeout não garante que o agente parou no PC. Microfone e altifalante simulados foram retirados deste fluxo textual. O utilizador confirmou o percurso completo no iPhone, com resposta real e `run_id` no Resumo. Confirmou também a mensagem de token inválido e a recuperação após reiniciar o backend.
 
-O serviço `mobile/src/services/agent-api.ts` envia o contrato e interpreta respostas/erros. `mobile/src/hooks/agent-session.tsx` mantém o estado partilhado por Definições, Chamada e Resumo, apenas em memória. O token não usa variáveis `EXPO_PUBLIC_*`, armazenamento persistente ou logs. Esta integração destina-se ao Expo Go nativo; o navegador web não foi validado e o backend não configura CORS para esse destino.
+O serviço `mobile/src/services/agent-api.ts` envia o contrato e interpreta respostas/erros. `mobile/src/hooks/agent-session.tsx` partilha a configuração da ligação em memória e guarda localmente os resumos dos pedidos devolvidos pelo backend. Falhas de ligação sem resposta e pedidos rejeitados antes da execução não geram entradas. O token não usa variáveis `EXPO_PUBLIC_*`, armazenamento persistente ou logs. Esta integração destina-se ao Expo Go nativo; o navegador web não foi validado e o backend não configura CORS para esse destino.
 
 Validado em 2 de novembro de 2026: lint e TypeScript sem erros, seis testes do cliente HTTP e 19 testes do backend aprovados. O bundle iOS foi gerado com `npx expo export --platform ios --output-dir .expo/integration-export`; testes HTTP e compilação Hermes exigiram execução fora da sandbox devido às restrições de portas e escrita temporária. O mesmo serviço TypeScript usado pela app foi executado no Node contra um FastAPI temporário e percorreu Qwen → MCP → Continente: resposta `completed`, duas opções e `run_id` `02_11_2026_12-20-19_agent_query_0f9fd3ba`, em cerca de 30 segundos. O servidor temporário foi encerrado. Este teste confirma o serviço e a cadeia no PC, não a interface nem o transporte no iPhone.
 

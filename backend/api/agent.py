@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent.artifacts import record_run
 from agent.orchestrator import run
+from agent.session import SessionReport, SessionSummary
 
 
 router = APIRouter(prefix="/agent", tags=["Agente"])
@@ -31,6 +32,7 @@ class AgentAnswer(BaseModel):
     run_id: str
     status: Literal["completed"] = "completed"
     answer: str
+    session: SessionSummary
 
 
 def authorize(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> None:
@@ -61,18 +63,22 @@ async def query(body: AgentQuery, request: Request) -> AgentAnswer:
         raise HTTPException(409, detail={"code": "agent_busy", "message": "O agente está a executar outro pedido."})
     async with lock:
         run_id = None
+        report = SessionReport(body.text)
         try:
             # O mesmo gestor produz agent.md e debug/ para API e smoke tests.
             with record_run("agent_query", logger, request=body.text, mode=body.mode,
                             model="qwen3:8b") as run_dir:
                 run_id = run_dir.name
-                answer = await run(body.text, search=body.mode == "search", artifacts_dir=run_dir)
-            return AgentAnswer(run_id=run_id, answer=answer)
+                answer = await run(body.text, search=body.mode == "search", artifacts_dir=run_dir, report=report)
+            return AgentAnswer(run_id=run_id, answer=answer,
+                               session=report.finish(run_id, "completed", answer))
         except Exception as error:
             # O traceback fica no debug local; o cliente recebe apenas um erro estável.
             timed_out = is_timeout(error)
+            message = "O agente excedeu o tempo disponível." if timed_out else "Não foi possível concluir o pedido."
             raise HTTPException(504 if timed_out else 502, detail={
                 "code": "agent_timeout" if timed_out else "agent_failed",
-                "message": "O agente excedeu o tempo disponível." if timed_out else "Não foi possível concluir o pedido.",
+                "message": message,
                 "run_id": run_id,
+                "session": report.finish(run_id, "error", message).model_dump(mode="json") if run_id else None,
             }) from error

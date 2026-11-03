@@ -1,7 +1,9 @@
-export type AgentAnswer = { run_id: string; status: 'completed'; answer: string };
+import { readSession, type SessionSummary } from '@/services/session-history';
+
+export type AgentAnswer = { run_id: string; status: 'completed'; answer: string; session?: SessionSummary };
 
 export class AgentApiError extends Error {
-  constructor(message: string, public readonly runId?: string) {
+  constructor(message: string, public readonly runId?: string, public readonly session?: SessionSummary) {
     super(message);
   }
 }
@@ -69,13 +71,13 @@ export async function queryAgent(address: string, token: string, text: string): 
     const body = await response.json().catch(() => null);
     if (!response.ok) {
       throw new AgentApiError(errors[response.status] ?? `O backend respondeu com erro HTTP ${response.status}.`,
-        typeof body?.detail?.run_id === 'string' ? body.detail.run_id : undefined);
+        typeof body?.detail?.run_id === 'string' ? body.detail.run_id : undefined, readSession(body?.detail?.session));
     }
     if (body?.status !== 'completed' || typeof body.run_id !== 'string' || !body.run_id.trim() ||
         typeof body.answer !== 'string' || !body.answer.trim()) {
       throw new AgentApiError('O backend devolveu uma resposta inesperada.');
     }
-    return { run_id: body.run_id, status: 'completed', answer: body.answer };
+    return { run_id: body.run_id, status: 'completed', answer: body.answer, session: readSession(body.session) };
   } catch (error) {
     if (error instanceof AgentApiError) throw error;
     throw new AgentApiError(controller.signal.aborted
