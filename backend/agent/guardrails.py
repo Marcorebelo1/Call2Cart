@@ -147,5 +147,28 @@ def compact_snapshot(text: str) -> str:
     # Retira contentores vazios, preservando referências, nomes, preços e URLs.
     lines = [line for line in text.splitlines()
              if not re.fullmatch(r"\s*- generic(?: \[.*?\])*:?", line)]
+    products = []
+    for index, line in enumerate(lines[:-1]):
+        url = re.fullmatch(r"\s*- /url: (\S*/produto/\S+)", line)
+        title = re.match(r'\s*- heading "(.+?)" \[', lines[index + 1])
+        if not url or not title:
+            continue
+        fields = [title[1], url[1]]
+        # A ficha termina no botão de ação ou antes da ligação do produto seguinte.
+        for detail in lines[index + 2:]:
+            if re.match(r"\s*- (?:button\b|/url:)", detail):
+                break
+            value = re.fullmatch(r"\s*- (?:paragraph|generic|text)(?: \[[^\]]+\])*: (.+)", detail)
+            if value and re.match(r'^"?(?:emb\.\s|PVPR\s|\d+[,.]\d{2}\s*€)', value[1]):
+                fields.append(value[1].strip('"'))
+        products.append("- " + " | ".join(fields))
+    if products:
+        controls = [line.strip() for line in lines
+                    if re.match(r'^- Page (?:URL|Title):|\s*- (?:combobox|textbox|searchbox) "[^"]*(?:pesquis|procur|search)',
+                                line, re.I)]
+        lines = controls + ["Produtos observados (nome | link | detalhes da embalagem e preços):"] + products
     compact = "\n".join(lines)
-    return compact[:14000] + ("\n[Resultado truncado pelo backend.]" if len(compact) > 14000 else "")
+    if len(compact) <= 14000:
+        return compact
+    notice = "\n[Resultado truncado pelo backend.]"
+    return compact[:14000 - len(notice)].rsplit("\n", 1)[0] + notice

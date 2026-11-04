@@ -92,6 +92,24 @@ class SearchPolicyTests(unittest.TestCase):
         self.assertIn('"5,34€"', compact)
         self.assertIn('0,89€/lt', compact)
 
+    def test_product_fields_survive_layout_larger_than_snapshot_budget(self):
+        text = HOME + "- Page Title: Resultados para leite\n"
+        text += '  - button "Filtro de marca" [ref=e1]\n' * 600
+        text += '''  - link [ref=e2]:
+    - /url: /produto/leite.html
+    - heading "Leite meio-gordo" [level=2] [ref=e3]
+  - paragraph [ref=e4]: emb. 6 x 1 lt
+  - generic [ref=e5]: PVPR 6,42€
+  - text: "5"
+  - generic [ref=e6]: ",34€"
+  - generic [ref=e7]: 0,89€/lt
+  - button "Adicionar ao carrinho" [ref=e8]
+'''
+        compact = compact_snapshot(text)
+        self.assertLessEqual(len(compact), 14000)
+        self.assertIn("Leite meio-gordo | /produto/leite.html | emb. 6 x 1 lt | PVPR 6,42€ | 5,34€ | 0,89€/lt", compact)
+        self.assertNotIn("Filtro de marca", compact)
+
 
 if __name__ == "__main__":
     unittest.main()
