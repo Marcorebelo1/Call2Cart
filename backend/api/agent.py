@@ -27,7 +27,7 @@ class AgentQuery(BaseModel):
     # Recusa pedidos vazios, demasiado longos e campos que não pertencem ao contrato.
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     text: str = Field(min_length=1, max_length=500, examples=["Procura leite meio-gordo no Continente."])
-    mode: Literal["read", "search"] = "search"
+    mode: Literal["read", "search", "cart"] = "search"
 
 
 class AgentAnswer(BaseModel):
@@ -99,7 +99,8 @@ async def execute(body: AgentQuery, report: SessionReport, job: AgentJob | None 
             run_id = run_dir.name
             if job:
                 job.run_id = run_id
-            answer = await run(body.text, search=body.mode == "search", artifacts_dir=run_dir, report=report)
+            options = {"allow_cart": True} if body.mode == "cart" else {}
+            answer = await run(body.text, search=body.mode != "read", artifacts_dir=run_dir, report=report, **options)
         return AgentAnswer(run_id=run_id, answer=answer,
                            session=report.finish(session_id or run_id, "completed", answer))
     except Exception as error:

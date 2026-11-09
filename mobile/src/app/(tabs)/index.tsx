@@ -103,7 +103,7 @@ export default function HomeScreen() {
           </View>
 
           {/* <View style={styles.notes}>
-            <ThemedText style={[styles.footnote, secondary]}>Só alteramos o carrinho com a tua confirmação.</ThemedText>
+            <ThemedText style={[styles.footnote, secondary]}>O assistente executa os pedidos de alteração ao carrinho.</ThemedText>
           </View> */}
 
           <View>

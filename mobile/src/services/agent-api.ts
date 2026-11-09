@@ -82,7 +82,7 @@ export async function followAgent(address: string, token: string, text: string,
   const url = `${base}/agent/sessions`;
   let started;
   try {
-    started = await sessionRequest(url, token, JSON.stringify({ text: text.trim(), mode: 'search' }));
+    started = await sessionRequest(url, token, JSON.stringify({ text: text.trim(), mode: 'cart' }));
   } catch (error) {
     if (error instanceof AgentApiError) throw error;
     throw new AgentApiError('Não foi possível confirmar o início. O pedido pode ter chegado ao PC.');

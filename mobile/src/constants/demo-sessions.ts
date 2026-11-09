@@ -17,9 +17,9 @@ export const demoSessions: DemoSession[] = [
     operations: [
       { time: '00:08', description: 'Pesquisou leite meio-gordo no Continente.' },
       { time: '00:35', description: 'Consultou duas opções de produto.' },
-      { time: '01:12', description: 'Pediu confirmação para adicionar duas unidades.' },
-      { time: '01:40', description: 'Recebeu a confirmação do utilizador.' },
-      { time: '02:05', description: 'Adicionou os artigos e verificou o carrinho.' },
+      { time: '01:12', description: 'Adicionou uma unidade ao carrinho.' },
+      { time: '01:40', description: 'Aumentou a quantidade para duas unidades.' },
+      { time: '02:05', description: 'Verificou a quantidade no carrinho.' },
     ], note: 'Pedido concluído neste exemplo. Não foi efetuada nenhuma compra.',
   },
   {

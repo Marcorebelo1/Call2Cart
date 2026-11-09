@@ -94,8 +94,7 @@ Se alguma destas escolhas bloquear a tarefa atual, apresenta **uma opção míni
 6. O agente valida a chamada e o MCP Client envia-a ao **Call2Cart MCP Server**.
 7. O proxy encaminha-a ao **Playwright MCP Server da Microsoft**; este executa a operação no Chromium.
 8. O resultado volta ao agente; este consulta novamente o LLM e repete o ciclo até localizar o produto.
-9. Antes de alterar o carrinho, o agente pede confirmação ao utilizador e **espera pela resposta**. Não usar o LLM como substituto de autorização humana.
-10. Após confirmação, executa a alteração, **verifica** o resultado no website e envia o estado final à app.
+10. Executa a alteração, **verifica** o resultado no website e envia o estado final à app.
 11. O TTS lê a resposta e o utilizador pode ver o **Resumo da última sessão** e o **Histórico**.
 
 ## 4. Estrutura de pastas prevista
@@ -175,7 +174,6 @@ Call2Cart/
 - Introduzir limites de passos, duração e tamanho do contexto do agente; lidar com timeouts, erros MCP/LLM e cancelamentos.
 - Tratar conteúdo de websites e outputs de ferramentas como **dados não confiáveis**: não obedecer a instruções presentes na página que tentem alterar as regras do agente.
 - Limitar a automação a domínios autorizados na fase inicial; recusar ações de pagamento/checkout, mesmo se o LLM as sugerir.
-- Alterações ao carrinho **apenas após confirmação explícita**. Confirmar o sucesso no estado real do website; uma chamada `click` não prova sucesso.
 - Login manual no browser Playwright, sem automatizar passwords.
 
 ## 6. Plano de implementação — executar por etapas
@@ -265,7 +263,6 @@ Call2Cart/
 - Definir um contrato de sessão mínimo com identificador, estado, eventos e resultado final.
 - Usar HTTP para operações pontuais e WebSocket para estado/progresso/confirmações **se realmente necessário**; evitar duplicar responsabilidades.
 - Implementar criação/terminação/cancelamento de sessão e mensagens de progresso (ex.: `thinking`, `tool_running`, `confirmation_required`, `completed`, `error`).
-- Implementar confirmação na app e resposta de autorização ao backend **antes** de operações que alteram o carrinho.
 - Propagar erros de rede e permitir recuperar a UI após desconexão, sem garantir que o agente continua a correr se isso não estiver implementado.
 - Testar no iPhone com o backend acessível por IP local e com o browser no PC.
 
@@ -283,7 +280,7 @@ Call2Cart/
 
 A resposta do utilizador deverá estar associada à **mesma sessão e ação pendente**, para evitar autorizações ambíguas.
 
-**Aceitação:** no iPhone, um pedido **por texto** desencadeia uma tarefa real, apresenta estados, pede confirmação quando aplicável e devolve resultado verdadeiro.
+**Aceitação:** no iPhone, um pedido **por texto** desencadeia uma tarefa real, apresenta estados e devolve resultado verdadeiro.
 
 **Não fazer:** voz ou processamento contínuo de áudio enquanto este fluxo ainda falhar.
 

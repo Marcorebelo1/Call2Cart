@@ -83,7 +83,23 @@ Abre o [Swagger local](http://127.0.0.1:8000/docs), clica em **Authorize**, intr
 }
 ```
 
-`text` aceita entre 1 e 500 caracteres após remover espaços nas extremidades. `mode` pode ser `search` (por defeito) ou `read` (leitura da página inicial). As guardrails continuam a impedir alterações ao carrinho. Num cliente HTTP, envia o token no cabeçalho `Authorization: Bearer <token>`; ele não é enviado ao LLM nem incluído nos registos do agente.
+`text` aceita entre 1 e 500 caracteres após remover espaços nas extremidades. `mode` pode ser `search` (por defeito), `read` (leitura da página inicial) ou `cart` (pesquisa e alterações ao carrinho). Num cliente HTTP, envia o token no cabeçalho `Authorization: Bearer <token>`; ele não é enviado ao LLM nem incluído nos registos do agente.
+
+### Testar a gestão do carrinho
+
+A Chamada usa o modo `cart` e executa diretamente as alterações pedidas. Cada alteração requer uma leitura posterior do mini-carrinho antes de o agente poder alterar outro artigo. O resumo apresenta as mudanças de quantidade verificadas. As ações de compra e checkout ficam bloqueadas.
+
+Usa um carrinho de teste e envia estes pedidos pela Chamada ou pelo endpoint existente `POST /agent/query` com `mode: "cart"`.
+
+1. «Adiciona uma embalagem de arroz carolino Continente ao carrinho.»
+2. «Adiciona duas embalagens de leite meio-gordo Mimosa e uma de massa esparguete Continente.»
+3. «Retira uma unidade de leite do carrinho.»
+4. «Remove o arroz e a massa do carrinho.»
+5. «Esvazia o carrinho.»
+
+Confere os artigos e as quantidades no mini-carrinho depois de cada pedido. Os modos `search` e `read` continuam disponíveis para consultas sem alterações.
+
+Validado num perfil Playwright isolado, com o Continente e o Ollama reais. Num só pedido, o agente adicionou duas embalagens de arroz carolino e uma de esparguete, removeu as duas linhas e verificou o carrinho vazio. A execução no iPhone fica por validar.
 
 O pedido espera pela tarefa terminar. A resposta de sucesso tem HTTP `200` e este formato:
 

@@ -146,7 +146,7 @@ export default function CallScreen() {
                   </ThemedText>}
                 </FrostedSurface>
               ) : <ThemedText style={[styles.disclaimer, styles.scope, secondary]}>
-                Pesquisa de produtos · Sem alterações ao carrinho
+                Pesquisa de produtos e gestão do carrinho
               </ThemedText>}
               <SpeechControls disabled={voice.busy} />
               <AgentResult />

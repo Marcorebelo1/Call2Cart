@@ -86,6 +86,11 @@ class AgentApiTests(unittest.TestCase):
         self.assertEqual(self.request({"text": "Lê a página.", "mode": "read"})[0], 200)
         self.assertFalse(self.runner.call_args.kwargs["search"])
 
+    def test_cart_mode_uses_the_existing_query_route(self):
+        status, _ = self.request({"text": "Adiciona arroz ao carrinho.", "mode": "cart"})
+        self.assertEqual(status, 200)
+        self.assertTrue(self.runner.call_args.kwargs["allow_cart"])
+
     def test_authorization(self):
         self.assertEqual(self.request({"text": "teste"}, token=False)[0], 401)
         self.token = "token-incorreto"

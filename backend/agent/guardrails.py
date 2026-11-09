@@ -17,6 +17,8 @@ CONSENT_BUTTONS = {"personalizar", "customize", "rejeitar", "rejeitar todos",
 
 
 class SearchPolicy:
+    multiple_searches = False
+
     def __init__(self) -> None:
         self.snapshot = ""
         self.fresh = False
@@ -61,7 +63,7 @@ class SearchPolicy:
             if not label or not re.search(r"pesquis|procur|search", normalize(label[1])):
                 raise ValueError("Só é permitido escrever num campo de pesquisa observado.")
             text = arguments.get("text")
-            if (self.searched or not isinstance(text, str) or not 1 <= len(text.strip()) <= 160
+            if ((self.searched and not self.multiple_searches) or not isinstance(text, str) or not 1 <= len(text.strip()) <= 160
                     or any(ord(char) < 32 for char in text) or arguments.get("submit") is not True):
                 raise ValueError("Submete uma única pesquisa curta, com submit=true.")
         else:
@@ -92,6 +94,10 @@ class SearchPolicy:
 
     def search_controls(self) -> str:
         """Mostra ao modelo as opções utilizáveis do snapshot antes de pesquisar."""
+        return "\n".join(f"- {tool}: {title} [ref={target}]"
+                         for tool, title, target in self.search_targets())
+
+    def search_targets(self) -> list[tuple[str, str, str]]:
         controls = []
         for line in self.snapshot.splitlines():
             label = re.search(r'(combobox|textbox|searchbox|button) "([^"]+)".*\[ref=((?:f\d+)?e\d+)\]', line)
@@ -111,8 +117,8 @@ class SearchPolicy:
                 self.validate(tool, arguments)
             except ValueError:
                 continue
-            controls.append(f"- {tool}: {title} [ref={target}]")
-        return "\n".join(controls)
+            controls.append((tool, title, target))
+        return controls
 
     # Depois da chamada
     def observe(self, name: str, text: str) -> None:

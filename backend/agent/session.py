@@ -50,6 +50,11 @@ class SessionReport:
         self.started = perf_counter()
         self.operations: list[Activity] = []
         self.products: list[Product] = []
+        self.cart_changes: dict[str, tuple[str, int]] = {}
+
+    def record_cart_change(self, path: str, name: str, delta: int) -> None:
+        quantity = self.cart_changes.get(path, (name, 0))[1] + delta
+        self.cart_changes[path] = (name, quantity)
 
     def elapsed_ms(self) -> int:
         return round((perf_counter() - self.started) * 1000)
@@ -60,7 +65,9 @@ class SessionReport:
     def finish(self, run_id: str, status: Literal["completed", "error", "cancelled"], description: str) -> SessionSummary:
         return SessionSummary(id=run_id, started_at=self.started_at, duration_ms=self.elapsed_ms(),
                               status=status, request=self.request, description=description,
-                              products=self.products, operations=self.operations)
+                              products=self.products, operations=self.operations,
+                              cart=[CartProduct(name=name, quantity=quantity)
+                                    for name, quantity in self.cart_changes.values() if quantity > 0])
 
 
 def read_final_answer(content: str, snapshot: str, report: SessionReport) -> str:
