@@ -1,3 +1,5 @@
+> **Documento histórico.** Regista a implementação e os testes dessa fase. Módulos, opções e comandos podem ter sido substituídos; consultar o [README atual](../../README.md) e o [relatório de entrega](../../PHASE4_DELIVERY.md).
+
 # Fase 1 — Codex + Call2Cart MCP + Playwright
 
 Validação realizada em **16 de novembro de 2026**, Windows/PowerShell. Esta é uma prova de conceito separada da aplicação. Não implementa a Fase 2.

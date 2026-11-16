@@ -1,4 +1,4 @@
-"""Experimental HTTP sessions for Codex; legacy agent endpoints are unchanged."""
+"""Sessões HTTP Codex, progresso, resultados e aprovações do carrinho."""
 
 import asyncio
 import json
@@ -12,14 +12,14 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from agent.session import Activity, SessionReport, SessionSummary
+from sessions.models import Activity, SessionReport, SessionSummary
 from agents.codex import AppServer, CodexError, Settings
 from agents.results import ObservedLinks, decode_result, result_lists
-from api.agent import authorize
+from api.auth import authorize
 from approvals import Approval, ApprovalBroker, ApprovalConflict, CartProposal
 
 
-router = APIRouter(prefix="/agent/codex/sessions", tags=["Codex experimental"], dependencies=[Depends(authorize)])
+router = APIRouter(prefix="/agent/codex/sessions", tags=["Codex"], dependencies=[Depends(authorize)])
 internal_router = APIRouter(prefix="/_internal/cart", include_in_schema=False)
 ARTIFACTS = Path(__file__).resolve().parents[1] / "tests" / "artifacts"
 DESCRIPTIONS = {

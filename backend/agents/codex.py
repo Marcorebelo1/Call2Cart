@@ -108,7 +108,7 @@ class Settings:
 
 def restricted_config(output: Path, settings: Settings, inherited_servers: dict, inherited_plugins: dict | None = None,
                       browser_output: Path | None = None, approval_env: dict | None = None) -> dict:
-    args = ["-m", "mcp_server.poc", "--output-dir", str(output / "playwright"),
+    args = ["-m", "mcp_server.server", "--output-dir", str(output / "playwright"),
             "--navigation-timeout", str(settings.rpc_timeout)]
     if settings.browser_mode == "persistent":
         args += ["--browser-mode", "persistent", "--profile-dir", str(profile_directory(settings.browser_profile_dir))]

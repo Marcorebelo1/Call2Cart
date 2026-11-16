@@ -6,7 +6,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from api.agent import authorize
+from api.auth import authorize
 from speech.contract import MAX_AUDIO_BYTES, SpeechInputError, SpeechNotReady
 from speech.faster_whisper import transcribe
 from speech.parakeet import transcribe_parakeet

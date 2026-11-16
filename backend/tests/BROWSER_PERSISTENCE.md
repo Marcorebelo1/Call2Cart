@@ -1,3 +1,5 @@
+> **Documento histórico.** Regista a implementação e os testes dessa fase. Módulos, opções e comandos podem ter sido substituídos; consultar o [README atual](../../README.md) e o [relatório de entrega](../../PHASE4_DELIVERY.md).
+
 # Fase 3.1 — Perfil persistente e preparação de login manual
 
 Validado em **16 de novembro de 2026**, Windows/PowerShell. Implementação e testes técnicos concluídos; **login manual no Continente e reutilização de autenticação real pendentes**, conforme a opção escolhida pelo utilizador. Não foi iniciada a Fase 3.2.

@@ -1,3 +1,5 @@
+> **Documento histórico.** Regista a implementação e os testes dessa fase. Módulos, opções e comandos podem ter sido substituídos; consultar o [README atual](../../README.md) e o [relatório de entrega](../../PHASE4_DELIVERY.md).
+
 # Fase 3.2 — Carrinho e aprovações por HTTP
 
 Implementação de 16 de novembro de 2026, Windows/PowerShell. Esta fase acrescenta autorização humana às sessões experimentais Codex, sem alterar o agente Ollama nem o mobile. O login real no Continente continua pendente, por opção do utilizador. Nenhuma alteração a um carrinho real foi autorizada ou executada nesta validação.

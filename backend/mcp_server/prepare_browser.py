@@ -17,7 +17,7 @@ from mcp_server.browser_profile import ProfileBusy, ProfileLease, profile_direct
 async def prepare(directory: Path, cli: str | None, url: str):
     with ProfileLease(directory), TemporaryDirectory(prefix="call2cart-preparation-") as temporary:
         output = Path(temporary)
-        args = ["-m", "mcp_server.poc", "--browser-mode", "persistent", "--profile-dir", str(directory),
+        args = ["-m", "mcp_server.server", "--browser-mode", "persistent", "--profile-dir", str(directory),
                 "--headed", "--output-dir", str(output / "metrics"), "--browser-output-dir", str(output / "browser")]
         if cli:
             args += ["--playwright-cli", cli]

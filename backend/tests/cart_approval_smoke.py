@@ -109,9 +109,9 @@ def local_shop():
         thread.join()
 
 
-async def independent_mcp(cli: str, output: Path, profile: Path):
+async def independent_mcp(cli: str, output: Path, profile: Path, url: str):
     parameters = StdioServerParameters(command=sys.executable, cwd=str(Path.cwd()), args=[
-        "-m", "mcp_server.poc", "--playwright-cli", cli, "--browser-mode", "persistent",
+        "-m", "mcp_server.server", "--playwright-cli", cli, "--browser-mode", "persistent",
         "--profile-dir", str(profile), "--output-dir", str(output / "independent")],
         env={**os.environ, "CALL2CART_APPROVAL_URL": "", "CALL2CART_APPROVAL_TOKEN": ""})
     with open(os.devnull, "w") as errors:
@@ -121,11 +121,17 @@ async def independent_mcp(cli: str, output: Path, profile: Path):
                 names = sorted(tool.name for tool in (await client.list_tools()).tools)
                 assert "cart_request_approval" in names and "browser_navigate" in names and "browser_snapshot" in names
                 assert len(names) == 13 and not any("__" in name for name in names), names
+                navigation = await client.call_tool("browser_navigate", {"url": url})
+                assert not navigation.is_error
+                snapshot = await client.call_tool("browser_snapshot", {})
+                assert not snapshot.is_error
+                assert any("Loja local Call2Cart" in getattr(part, "text", "") for part in snapshot.content)
                 response = await client.call_tool("cart_request_approval", {"proposal": {
                     "shop": "Loja local", "operation": "add", "product_name": "Leite Demo A", "quantity": 1}})
                 assert response.is_error
                 assert any("Não existe serviço" in getattr(part, "text", "") for part in response.content)
-                return {"names": names, "unconfigured_service_refused": True}
+                await client.call_tool("browser_close", {})
+                return {"names": names, "navigation_and_snapshot": True, "unconfigured_service_refused": True}
 
 
 def main(cli: str, quick: bool, case: str = "full", structured_results: bool = False):
@@ -136,10 +142,10 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
     output.mkdir(parents=True)
     records = []
     with tempfile.TemporaryDirectory(prefix="call2cart-cart-test-") as temporary, local_shop() as shop, local_server(app) as base:
-        records.append({"label": "independent_mcp", **asyncio.run(independent_mcp(cli, output, Path(temporary) / "unused-profile"))})
+        url, cart, mutations, reads = shop
+        records.append({"label": "independent_mcp", **asyncio.run(independent_mcp(cli, output, Path(temporary) / "independent-profile", url))})
         profile = Path(temporary) / "profile"
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(profile)
-        url, cart, mutations, reads = shop
 
         def request(path="", body=None):
             req = Request(base + "/agent/codex/sessions" + path, headers={

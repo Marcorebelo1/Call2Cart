@@ -1,3 +1,5 @@
+> **Documento histórico.** Regista a implementação e os testes dessa fase. Módulos, opções e comandos podem ter sido substituídos; consultar o [README atual](../../README.md) e o [relatório de entrega](../../PHASE4_DELIVERY.md).
+
 # Fase 2 — FastAPI + Codex app-server + Call2Cart MCP
 
 Validado em **16 de novembro de 2026**, Windows/PowerShell, com Codex CLI `0.169.0-alpha.11.1`, Python 3.11.4 e o ambiente existente. Esta integração é experimental e não substitui o agente Ollama da aplicação.

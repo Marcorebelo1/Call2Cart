@@ -100,8 +100,11 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(proposal.package)
         with self.assertRaises(ValidationError):
             CartProposal(**PROPOSAL, session_id="chosen-by-model")
-        with self.assertRaises(ValidationError):
-            CartProposal(**PROPOSAL, product_url="https://example.com/p?access_token=secret")
+        for url in ["https://example.com/p?access_token=fixture", "https://example.com/p?code=fixture",
+                    "https://example.com/p?session_id=fixture", "https://example.com/p?cookie=fixture",
+                    "https://example.com:invalid/p", "https://example.com/p with spaces"]:
+            with self.subTest(url=url), self.assertRaises(ValidationError):
+                CartProposal(**PROPOSAL, product_url=url)
         with self.assertRaises(ValidationError):
             CartProposal(shop="x", operation="add", product_name="x")
         with self.assertRaises(ValidationError):
@@ -138,7 +141,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(lock.locked())
 
     async def test_navigation_keeps_its_short_limit_while_approval_can_wait(self):
-        from mcp_server.poc import Metrics
+        from mcp_server.server import Metrics
         async def delayed(context):
             await asyncio.sleep(.04)
             return SimpleNamespace(is_error=False)

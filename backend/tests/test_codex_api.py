@@ -86,7 +86,14 @@ class CodexApiTests(unittest.TestCase):
         self.fail("Session did not become terminal")
 
     def test_auth_validation_and_unknown_sessions(self):
+        self.assertEqual(self.request("/health", token=False), (200, {"status": "ok"}))
         self.assertEqual(self.request(body={"text": "teste"}, token=False)[0], 401)
+        with patch.dict(os.environ, {"CALL2CART_API_TOKEN": ""}):
+            self.assertEqual(self.request(body={"text": "teste"})[0], 503)
+        with patch.dict(os.environ, {"CALL2CART_API_TOKEN": "another-fixture-token"}):
+            self.assertEqual(self.request(body={"text": "teste"})[0], 401)
+        for removed in ["/agent/query", "/agent/sessions"]:
+            self.assertEqual(self.request(removed, body={"text": "teste"})[0], 404)
         for body in [{}, {"text": " "}, {"text": "a", "mode": "cart"}, {"text": "x" * 2001}]:
             self.assertEqual(self.request(body=body)[0], 422)
         self.assertEqual(self.request("/agent/codex/sessions/missing")[0], 404)

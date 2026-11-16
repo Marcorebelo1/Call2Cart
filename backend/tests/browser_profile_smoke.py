@@ -87,7 +87,7 @@ async def occupied_browser(cli: str, profile: Path, url: str, output: Path):
 
     def parameters(label):
         return StdioServerParameters(command=sys.executable, cwd=str(Path.cwd()), args=[
-            "-m", "mcp_server.poc", "--browser-mode", "persistent", "--profile-dir", str(profile),
+            "-m", "mcp_server.server", "--browser-mode", "persistent", "--profile-dir", str(profile),
             "--playwright-cli", cli, "--output-dir", str(output / label)])
 
     with ProfileLease(profile), errors() as err:

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from agents.codex import AppServer, CodexError, Settings, restricted_config
 from mcp_server.browser_profile import ProfileBusy, ProfileLease, browser_arguments, profile_directory
-from mcp_server.poc import Metrics
+from mcp_server.server import Metrics
 
 
 class BrowserProfileTests(unittest.TestCase):

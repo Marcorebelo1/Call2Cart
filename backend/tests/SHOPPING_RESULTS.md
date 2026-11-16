@@ -1,3 +1,5 @@
+> **Documento histórico.** Regista a implementação e os testes dessa fase. Módulos, opções e comandos podem ter sido substituídos; consultar o [README atual](../../README.md) e o [relatório de entrega](../../PHASE4_DELIVERY.md).
+
 # Produtos e alterações de carrinho no Resumo e Histórico
 
 Incremento solicitado após a validação mobile da Fase 3.3, em 16 de novembro de 2026.

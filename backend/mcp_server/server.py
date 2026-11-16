@@ -1,4 +1,4 @@
-"""Opt-in, single-client PoC; the application's normal proxy is unchanged."""
+"""Call2Cart MCP Server: proxy stdio independente, com aprovação de carrinho."""
 
 import argparse
 import asyncio
@@ -82,11 +82,11 @@ async def main(output_dir: Path, cli: Path | None, package: str, *, mode: str = 
     )
     start = perf_counter()
     # An already connected Client preserves the upstream session for this process.
-    # One Codex connection owns one isolated browser; tool calls are serialized.
+    # One client connection owns the browser; tool calls are serialized.
     try:
         async with client:
             metrics.record("playwright_mcp_connected", duration_ms=round((perf_counter() - start) * 1000, 3))
-            proxy = create_proxy(client, name="Call2Cart MCP PoC")
+            proxy = create_proxy(client, name="Call2Cart MCP Server")
             proxy.mount(approval_server())
             proxy.add_transform(Visibility(False, names=EXCLUDED_TOOLS, components={"tool"}))
             if mode == "persistent":
@@ -122,7 +122,7 @@ if __name__ == "__main__":
     parser.add_argument("--browser-output-dir", type=Path)
     parser.add_argument("--navigation-timeout", type=float, default=90)
     args = parser.parse_args()
-    output = args.output_dir or Path(__file__).resolve().parents[1] / "tests" / "artifacts" / f"codex-poc-{uuid4().hex[:8]}"
+    output = args.output_dir or Path(__file__).resolve().parents[1] / "tests" / "artifacts" / f"mcp-{uuid4().hex[:8]}"
     asyncio.run(main(output.resolve(), args.playwright_cli, args.playwright_package,
                      mode=args.browser_mode, profile_dir=args.profile_dir, headed=args.headed,
                      browser_output_dir=args.browser_output_dir, navigation_timeout=args.navigation_timeout))

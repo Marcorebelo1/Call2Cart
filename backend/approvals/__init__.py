@@ -9,6 +9,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from sessions.urls import public_product_url
+
 
 APPROVAL_SECONDS = 300
 APPROVAL_TRANSPORT_SECONDS = 330
@@ -39,13 +41,8 @@ class CartProposal(BaseModel):
             raise ValueError("Adicionar ou retirar unidades exige uma quantidade positiva.")
         if self.operation == "clear" and (self.product_name is not None or self.quantity is not None):
             raise ValueError("Esvaziar refere-se a todo o carrinho, sem produto ou quantidade.")
-        if self.product_url:
-            from urllib.parse import parse_qsl, urlsplit
-            url = urlsplit(self.product_url)
-            if (url.scheme not in {"http", "https"} or not url.netloc or url.username or url.password
-                    or any(key.lower() in {"token", "password", "access_token", "refresh_token", "id_token"}
-                           for key, _ in parse_qsl(url.query))):
-                raise ValueError("Usa apenas um URL público do produto, sem credenciais.")
+        if self.product_url is not None and public_product_url(self.product_url) is None:
+            raise ValueError("Usa apenas um URL público do produto, sem credenciais.")
         return self
 
 

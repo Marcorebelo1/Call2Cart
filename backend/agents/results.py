@@ -2,11 +2,12 @@
 
 import json
 import re
-from urllib.parse import parse_qsl, urljoin, urlsplit
+from urllib.parse import urljoin
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent.session import CartChange, Product
+from sessions.models import CartChange, Product
+from sessions.urls import public_product_url
 
 
 class FoundProduct(BaseModel):
@@ -28,21 +29,6 @@ class ShoppingResult(BaseModel):
     answer: str = Field(min_length=1, max_length=20000)
     products: list[FoundProduct] = Field(max_length=5)
     cart_changes: list[VerifiedChange] = Field(max_length=64)
-
-
-def public_product_url(value: str | None) -> str | None:
-    if not value or len(value) > 1500 or "\\" in value or any(character.isspace() for character in value):
-        return None
-    try:
-        url = urlsplit(value)
-        if (url.scheme not in {"https", "http"} or not url.hostname or url.username or url.password
-                or any(key.lower() in {"token", "password", "access_token", "refresh_token", "id_token", "code", "session", "sessionid", "session_id", "cookie", "authorization"}
-                       for key, _ in parse_qsl(url.query))):
-            return None
-        url.port  # Reject malformed ports without doing DNS/network access.
-    except ValueError:
-        return None
-    return value
 
 
 class ObservedLinks:
