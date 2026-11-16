@@ -21,7 +21,7 @@ async function voiceDeadline<T>(action: () => Promise<T>, stage: string, millise
   } finally { clearTimeout(timer); }
 }
 
-export function useVoiceInput(address: string, token: string, onText: (text: string) => void, stopSpeech: () => Promise<void>, maxRequestLength = 500) {
+export function useVoiceInput(address: string, token: string, onText: (text: string) => void, stopSpeech: () => Promise<void>, maxRequestLength = 2000) {
   // Preset usado na cópia funcional; a conversão para 16 kHz é feita no PC.
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder, 250);

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "MechaniCall",
+    "name": "Call2Cart",
     "slug": "MechaniCall",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -41,7 +41,9 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

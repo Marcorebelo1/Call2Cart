@@ -21,7 +21,7 @@ const activityStatus = (status: string) => ({ running: 'em curso', completed: 'c
 export default function CallScreen() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = HomeColors[scheme];
-  const { address, token, text: request, setText, query, send, speech, cancel, canCancel, cancelling, cancelError, resetCall, decide, refresh, maxRequestLength } = useAgentSession();
+  const { address, token, text: request, setText, query, send, speech, cancel, canCancel, cancelling, resetCall, decide, refresh, maxRequestLength } = useAgentSession();
   const processing = query.status === 'processing';
   const stopping = processing && query.cancelling;
   const following = useRef(processing);
@@ -142,7 +142,6 @@ export default function CallScreen() {
                     </Pressable>
                   )}
                 </View>
-                {!!cancelError && <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>{cancelError}</ThemedText>}
               </FrostedSurface>
               {processing && !!query.notice && <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>{query.notice}</ThemedText>}
               {processing && query.reconnecting && <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.cancel}>

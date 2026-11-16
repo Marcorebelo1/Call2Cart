@@ -1,3 +1,5 @@
+> **Documento histórico.** Regista a implementação e os testes dessa fase. Módulos, opções e comandos podem ter sido substituídos; consultar o [README atual](../../README.md) e o [relatório de entrega](../../PHASE4_DELIVERY.md).
+
 # Fase 3.3 — Mobile, Codex e aprovações
 
 Implementado e testado no PC em **16 de novembro de 2026**, Windows/PowerShell. A app utiliza agora Codex por defeito. **O iPhone não estava disponível**, conforme indicado pelo utilizador; o teste físico fica pendente. O login e as mutações no Continente real também continuam pendentes. Não se avançou para a Fase 4.

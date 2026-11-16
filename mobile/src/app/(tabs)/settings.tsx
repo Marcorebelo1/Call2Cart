@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, TextInput, useColorScheme, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/theme/themed-text';
@@ -7,7 +7,7 @@ import { useAgentSession } from '@/hooks/agent-session';
 
 export default function SettingsScreen() {
   const colors = HomeColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
-  const { address, setAddress, token, setToken, query, agent, setAgent } = useAgentSession();
+  const { address, setAddress, token, setToken, query } = useAgentSession();
   const editable = query.status !== 'processing';
   const inputStyle = [styles.input, {
     color: colors.text,
@@ -21,12 +21,7 @@ export default function SettingsScreen() {
         <View style={styles.content}>
           <ThemedText accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Definições</ThemedText>
           <ThemedText style={{ color: colors.secondary }}>Agente</ThemedText>
-          {(['codex', 'ollama'] as const).map(option => <Pressable key={option} accessibilityRole="radio"
-            accessibilityState={{ checked: agent === option, disabled: !editable }} disabled={!editable}
-            onPress={() => setAgent(option)} style={[styles.input, { borderColor: agent === option ? colors.focus : colors.edge }]}>
-            <ThemedText style={{ color: colors.text }}>{agent === option ? '● ' : '○ '}{option === 'codex' ? 'Codex — aprovações de carrinho' : 'Agente anterior/Ollama — desenvolvimento'}</ThemedText>
-          </Pressable>)}
-          {agent === 'ollama' && <ThemedText style={[styles.note, { color: colors.secondary }]}>O fluxo antigo continua disponível para desenvolvimento, sem o novo painel de aprovações. Usa Codex para testar esta fase.</ThemedText>}
+          <ThemedText style={{ color: colors.text }}>Codex — aprovações de carrinho</ThemedText>
           <ThemedText style={{ color: colors.secondary }}>Ligação ao PC</ThemedText>
           <View style={styles.field}>
             <ThemedText style={{ color: colors.text }}>Endereço do backend</ThemedText>
@@ -60,7 +55,7 @@ export default function SettingsScreen() {
             />
           </View>
           <ThemedText style={[styles.note, { color: colors.secondary }]}>
-            Os valores de teste locais aparecem pré-preenchidos e podem ser adaptados acima. As alterações ficam em memória até recarregares a app. O ID e endereço de uma sessão Codex ativa são guardados para retomar a consulta.
+            O endereço pode vir pré-preenchido da configuração local. Introduz o token configurado no PC; fica apenas em memória até recarregares a app. O ID e endereço de uma sessão Codex ativa são guardados para retomar a consulta.
           </ThemedText>
           <ThemedText style={[styles.note, { color: colors.secondary }]}>Com HTTP, o token Bearer circula sem encriptação. Usa apenas uma rede local de confiança; não exponhas o backend à Internet.</ThemedText>
         </View>
