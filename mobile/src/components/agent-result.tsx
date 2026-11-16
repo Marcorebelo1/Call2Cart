@@ -17,9 +17,6 @@ export function AgentResult() {
     <ThemedText selectable style={{ color: colors.text }}>
       {query.status === 'completed' ? query.answer : query.message}
     </ThemedText>
-    {query.runId && (
-      <ThemedText selectable style={{ color: colors.secondary }}>No PC: backend/tests/artifacts/{query.runId}/agent.md</ThemedText>
-    )}
   </FrostedSurface>;
 }
 

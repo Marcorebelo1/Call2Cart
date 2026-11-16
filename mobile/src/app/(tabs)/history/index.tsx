@@ -52,7 +52,10 @@ export default function HistoryScreen() {
                     <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={18} tintColor={colors.secondary} accessible={false} />
                   </View>
                   <ThemedText numberOfLines={2} style={[styles.body, secondary]}>{demo ? `“${session.request}”` : session.description}</ThemedText>
-                  <ThemedText style={[styles.meta, secondary]}>{session.products.length} produtos encontrados · {session.cart.reduce((sum, item) => sum + item.quantity, 0)} artigos adicionados</ThemedText>
+                  <ThemedText style={[styles.meta, secondary]}>{'cart_changes' in session && session.cart_changes?.length
+                    ? `${session.products.length} produtos encontrados · ${session.cart_changes.length} alterações confirmadas`
+                    : !demo && !session.products.length && !session.cart.length ? 'Resultado textual disponível nos detalhes'
+                      : `${session.products.length} produtos registados · ${session.cart.reduce((sum, item) => sum + item.quantity, 0)} artigos registados no carrinho`}</ThemedText>
                 </FrostedSurface>
               </Pressable>;
             })}

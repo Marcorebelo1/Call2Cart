@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -38,7 +39,12 @@ export default function SummaryScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.content}>
           {query.status === 'processing' ? (
-            <ThemedText style={[styles.body, secondary]}>A processar. Volta à Chamada para acompanhar o pedido.</ThemedText>
+            <View style={styles.heading}>
+              <ThemedText style={[styles.body, secondary]}>{query.pendingApproval ? 'Há uma alteração ao carrinho à espera da tua decisão.' : 'A sessão está ativa no PC.'}</ThemedText>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/call')} style={styles.playback}>
+                <ThemedText style={{ color: colors.focus }}>Retomar Chamada</ThemedText>
+              </Pressable>
+            </View>
           ) : query.status !== 'idle' && (!session || query.sessionId !== session.id) ? (
             <>
               <AgentResult />

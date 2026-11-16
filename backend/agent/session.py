@@ -30,6 +30,15 @@ class Activity(BaseModel):
     description: str
 
 
+class CartChange(BaseModel):
+    approval_id: str
+    operation: Literal["add", "remove", "set_quantity", "clear"]
+    name: str | None
+    quantity: int | None
+    quantity_after: int
+    url: str | None
+
+
 class SessionSummary(BaseModel):
     id: str
     started_at: datetime
@@ -40,6 +49,7 @@ class SessionSummary(BaseModel):
     products: list[Product]
     cart: list[CartProduct] = Field(default_factory=list)
     operations: list[Activity]
+    cart_changes: list[CartChange] = Field(default_factory=list)
 
 
 class SessionReport:

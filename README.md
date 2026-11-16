@@ -1,13 +1,25 @@
 # Call2Cart
 
-Aplicação mobile em desenvolvimento para simplificar compras através de pedidos por voz. A interface permite enviar um pedido textual ao agente, esperar pela resposta real e consultar o último resultado; o histórico continua demonstrativo.
+Aplicação mobile em desenvolvimento para simplificar compras através de pedidos por voz. A interface permite rever texto/transcrição, enviar ao agente, decidir aprovações de carrinho e consultar o resultado e o histórico local. Os exemplos fictícios continuam identificados como demonstração.
 
 ## Estado atual
 
+A prova de conceito independente **Codex → Call2Cart MCP → Playwright** está documentada em [backend/tests/CODEX_MCP_POC.md](backend/tests/CODEX_MCP_POC.md), com configuração local, medições e resultados reais no Continente e no Pingo Doce. Não substitui ainda o agente utilizado pela app.
+
+A integração experimental **FastAPI → Codex app-server → MCP** disponibiliza sessões, progresso e cancelamento em `/agent/codex/sessions`. Consulta [backend/tests/CODEX_APP_SERVER.md](backend/tests/CODEX_APP_SERVER.md) para executar, testar e conhecer os limites de isolamento. As rotas antigas continuam disponíveis.
+
+O Codex também suporta um [perfil persistente dedicado e preparação de login manual](backend/tests/BROWSER_PERSISTENCE.md). O modo predefinido continua isolado; a persistência foi validada numa página local, e o login real no Continente fica pendente de intervenção humana.
+
+As sessões Codex têm [aprovações de carrinho por HTTP — Fase 3.2](backend/tests/CART_APPROVALS.md), com uma proposta por operação, prazo de cinco minutos e cancelamento. O agente antigo continua separado.
+
+A [Fase 3.3 — integração mobile com Codex e aprovações](mobile/tests/MOBILE_CODEX.md) liga os ecrãs existentes ao novo fluxo: Codex é a opção predefinida em Definições, a Chamada apresenta propostas e o resultado é guardado no histórico JSON. Inclui comandos e roteiro para o iPhone, cuja validação física continua pendente. O agente anterior/Ollama fica como opção de desenvolvimento. Endereço e token são editáveis nas Definições; nos testes locais podem vir pré-preenchidos através de `mobile/.env.development.local`, ignorado pelo Git, seguindo `mobile/.env.example`. As alterações feitas na interface ficam em memória até recarregar a app.
+
+O Resumo e o Histórico também apresentam [produtos com links e alterações confirmadas no carrinho](backend/tests/SHOPPING_RESULTS.md): até cinco resultados principais, adições, remoções, quantidades e esvaziamento da sessão. Dados anteriores apenas textuais são preservados.
+
 - App mobile feita com Expo SDK 58, React Native e TypeScript.
 - Navegação com Expo Router: Home, Chamada, Resumo e Histórico, incluindo detalhe de cada sessão.
-- Chamada envia pedidos textuais reais ao backend; Resumo mostra a última resposta ou erro enquanto a app estiver aberta. Histórico continua com dados de demonstração locais.
-- Backend local FastAPI com `GET /health` e `POST /agent/query`, ligado ao agente Qwen3/Ollama e ao cliente/proxy MCP. Leitura e pesquisa no Continente validadas por HTTP local. A integração textual foi confirmada no iPhone: resposta real e run_id no Resumo.
+- Chamada usa Codex por defeito, com progresso, aprovação/rejeição e cancelamento; Resumo e Histórico conservam os resultados em JSON, incluindo erros e cancelamentos.
+- Backend local FastAPI com `GET /health`, sessões Codex em `/agent/codex/sessions` e as rotas antigas Qwen3/Ollama preservadas. A integração anterior foi testada no iPhone; a nova integração Codex foi validada na interface web e ainda aguarda teste físico.
 - A app não executa checkout, encomendas ou pagamentos.
 
 ## Requisitos
@@ -38,14 +50,13 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-Inicia o servidor a partir de `backend/`:
+Inicia o servidor a partir de `backend/` com o comando único:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 1
-.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 1 --env-file .env
+.\start.cmd
 ```
 
-Não é necessário ativar o ambiente virtual nem alterar a política de execução do PowerShell. Para parar, usa `Ctrl+C`. Mantém o servidor num terminal separado do Expo. Estes comandos foram confirmados no Windows; WSL não foi validado.
+Da raiz do repositório, o mesmo comando é `.\backend\start.cmd`. O launcher escolhe a pasta correta, usa o Python de `.venv` e carrega `backend/.env`. Se o Call2Cart já estiver ativo na porta 8000, indica-o sem criar uma segunda instância. Não é necessário ativar o ambiente virtual nem alterar a política de execução do PowerShell. Para parar uma instância iniciada neste terminal, usa `Ctrl+C`; mantém o terminal aberto e separado do Expo. O launcher é para Windows; WSL não foi validado.
 
 Noutro terminal PowerShell, verifica a resposta:
 
@@ -57,7 +68,9 @@ O endpoint deve responder com HTTP `200` e JSON `{"status":"ok"}`. Indica apenas
 
 `GET /health` não precisa de configuração. `POST /agent/query` exige o token descrito abaixo. O ficheiro `backend/.env.example` documenta a variável; o backend não carrega `.env` automaticamente. Para usar `backend/.env`, inicia a partir de `backend/` com `--env-file .env`. Uma variável já definida no terminal tem prioridade sobre o ficheiro; remove-a com `Remove-Item Env:CALL2CART_API_TOKEN -ErrorAction SilentlyContinue` se pretendes usar o valor do ficheiro. Os ficheiros `.env` e o ambiente `.venv` são ignorados pelo Git.
 
-### Enviar texto ao agente pela API
+### Agente anterior/Ollama — desenvolvimento
+
+As instruções desta secção referem-se ao caminho antigo. Para o fluxo Codex predefinido, segue a [Fase 3.3](mobile/tests/MOBILE_CODEX.md).
 
 Ollama deve estar a correr no PC com `qwen3:8b` instalado. No CMD, dentro de `backend/`, gera um token local:
 
@@ -85,9 +98,9 @@ Abre o [Swagger local](http://127.0.0.1:8000/docs), clica em **Authorize**, intr
 
 `text` aceita entre 1 e 500 caracteres após remover espaços nas extremidades. `mode` pode ser `search` (por defeito), `read` (leitura da página inicial) ou `cart` (pesquisa e alterações ao carrinho). Num cliente HTTP, envia o token no cabeçalho `Authorization: Bearer <token>`; ele não é enviado ao LLM nem incluído nos registos do agente.
 
-### Testar a gestão do carrinho
+### Testar o carrinho no agente anterior
 
-A Chamada usa o modo `cart` e executa diretamente as alterações pedidas. Cada alteração requer uma leitura posterior do mini-carrinho antes de o agente poder alterar outro artigo. O resumo apresenta as mudanças de quantidade verificadas. As ações de compra e checkout ficam bloqueadas.
+Na opção **Agente anterior/Ollama** das Definições, a Chamada usa o modo `cart` e executa diretamente as alterações pedidas, sem o novo painel de aprovação Codex. Cada alteração requer uma leitura posterior do mini-carrinho antes de o agente poder alterar outro artigo. O resumo apresenta as mudanças de quantidade verificadas. As ações de compra e checkout ficam bloqueadas.
 
 Usa um carrinho de teste e envia estes pedidos pela Chamada ou pelo endpoint existente `POST /agent/query` com `mode: "cart"`.
 

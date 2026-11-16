@@ -12,10 +12,11 @@ dependencies = [
     "uvicorn==0.47.0",
     "mcp>=2.3.0,<3",
     "fastmcp==4.1.5",
+    "httpx==0.28.1",
     "faster-whisper>=1.2,<2",
     "sherpa-onnx==1.12.40",
 ]
 
 [tool.setuptools.packages.find]
-include = ["api*", "mcp_client*", "mcp_server*", "llm*", "agent*", "speech*"]
+include = ["api*", "mcp_client*", "mcp_server*", "llm*", "agent*", "agents*", "approvals*", "speech*"]
 

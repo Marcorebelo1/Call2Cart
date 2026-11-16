@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/theme/themed-text';
 import { FrostedSurface } from '@/components/ui/frosted-surface';
 import { HomeColors } from '@/constants/home-theme';
 import type { DemoSession } from '@/constants/demo-sessions';
-import { elapsedTime, sessionDate, sessionStatus, sessionTime, type SessionSummary } from '@/services/session-history';
+import { cartChangeText, elapsedTime, sessionDate, sessionStatus, sessionTime, type SessionSummary } from '@/services/session-history';
 
 export function SessionDetails({ session, requestActions }: {
   session: SessionSummary | DemoSession;
@@ -19,6 +19,7 @@ export function SessionDetails({ session, requestActions }: {
   const date = demo ? session.date : session.started_at;
   const duration = demo ? session.duration : elapsedTime(session.duration_ms);
   const status = demo ? session.status : sessionStatus(session);
+  const changes = 'cart_changes' in session ? session.cart_changes ?? [] : [];
 
   return (
     <>
@@ -43,17 +44,24 @@ export function SessionDetails({ session, requestActions }: {
         {session.products.length ? <FrostedSurface style={styles.card}>
           {session.products.map((product) => typeof product === 'string'
             ? <ThemedText key={product} style={[styles.body, text]}>{product}</ThemedText>
-            : <ExternalLink key={product.url} href={product.url as `https://${string}`} style={[styles.body, { color: colors.focus }]}>
+            : <ExternalLink key={product.url} href={product.url as `https://${string}` | `http://${string}`} style={[styles.body, { color: colors.focus }]}>
               {product.name} ↗
             </ExternalLink>)}
-        </FrostedSurface> : <ThemedText style={[styles.body, secondary]}>Nenhum produto registado neste pedido.</ThemedText>}
+        </FrostedSurface> : <ThemedText style={[styles.body, secondary]}>Sem lista estruturada de produtos. Consulta o resultado do pedido acima.</ThemedText>}
       </View>
 
       <View style={styles.section}>
-        <ThemedText accessibilityRole="header" style={[styles.sectionTitle, text]}>Adicionados ao carrinho</ThemedText>
-        {session.cart.length ? <FrostedSurface style={styles.card}>
+        <ThemedText accessibilityRole="header" style={[styles.sectionTitle, text]}>Alterações no carrinho</ThemedText>
+        {changes.length ? <FrostedSurface style={styles.card}>
+          {changes.map(change => <View key={change.approval_id} style={styles.change}>
+            <ThemedText style={[styles.body, text]}>{cartChangeText(change)}</ThemedText>
+            {change.url && <ExternalLink href={change.url as `https://${string}` | `http://${string}`} style={[styles.body, { color: colors.focus }]}>
+              Ver produto no website ↗
+            </ExternalLink>}
+          </View>)}
+        </FrostedSurface> : session.cart.length ? <FrostedSurface style={styles.card}>
           {session.cart.map((item) => <ThemedText key={item.name} style={[styles.body, text]}>{item.name} · {item.quantity} un.</ThemedText>)}
-        </FrostedSurface> : <ThemedText style={[styles.body, secondary]}>Nenhum artigo foi adicionado ao carrinho.</ThemedText>}
+        </FrostedSurface> : <ThemedText style={[styles.body, secondary]}>Sem alterações confirmadas registadas nesta sessão. Consulta o resultado do pedido acima.</ThemedText>}
       </View>
 
       <View style={styles.section}>
@@ -80,4 +88,5 @@ const styles = StyleSheet.create({
   operation: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   time: { minWidth: 42 },
   description: { flex: 1 },
+  change: { gap: 6 },
 });

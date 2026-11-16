@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,20 +10,31 @@ import { FrostedSurface } from '@/components/ui/frosted-surface';
 import { HomeColors } from '@/constants/home-theme';
 import { useAgentSession } from '@/hooks/agent-session';
 import { AgentResult } from '@/components/agent-result';
+import { CartApprovalPanel } from '@/components/cart-approval';
 import { SpeechControls } from '@/components/speech-controls';
 import { VoiceInput } from '@/components/voice-input';
 import { useVoiceInput } from '@/hooks/use-voice-input';
 import { elapsedTime } from '@/services/session-history';
 
+const activityStatus = (status: string) => ({ running: 'em curso', completed: 'concluída', error: 'falhou', cancelled: 'interrompida' })[status] ?? 'estado desconhecido';
+
 export default function CallScreen() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = HomeColors[scheme];
-  const { address, token, text: request, setText, query, send, speech, cancel, canCancel, cancelling, cancelError, resetCall } = useAgentSession();
+  const { address, token, text: request, setText, query, send, speech, cancel, canCancel, cancelling, cancelError, resetCall, decide, refresh, maxRequestLength } = useAgentSession();
   const processing = query.status === 'processing';
-  const stopping = cancelling || (processing && query.cancelling);
+  const stopping = processing && query.cancelling;
+  const following = useRef(processing);
+  useEffect(() => {
+    if (query.status === 'processing') following.current = true;
+    else if (following.current && query.status !== 'idle') {
+      following.current = false;
+      router.replace('/summary');
+    }
+  }, [query.status]);
   const operations = query.status === 'idle' ? [] : query.operations ?? [];
   const latest = operations.at(-1);
-  const voice = useVoiceInput(address, token, setText, speech.stop);
+  const voice = useVoiceInput(address, token, setText, speech.stop, maxRequestLength);
   const [micMuted, setMicMuted] = useState(false);
   const [micNotice, setMicNotice] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -35,7 +46,7 @@ export default function CallScreen() {
   const connectionConfigured = Boolean(address.trim() && token.trim());
   const text = { color: colors.text };
   const secondary = { color: colors.secondary };
-  const canSend = !inputLocked && request.length <= 500 && Boolean(request.trim()) && connectionConfigured;
+  const canSend = !inputLocked && request.length <= maxRequestLength && Boolean(request.trim()) && connectionConfigured;
 
   function toggleMicrophone() {
     if (!micMuted && (voice.phase === 'preparing' || voice.phase === 'recording')) void voice.cancel();
@@ -80,11 +91,14 @@ export default function CallScreen() {
               </View>
               <ThemedText accessibilityRole="header" style={[styles.title, text]}>O teu assistente</ThemedText>
               <ThemedText accessibilityLiveRegion="polite" style={[styles.subtitle, secondary]}>
-                {voice.busy ? 'A preparar o teu pedido por voz' : processing ? (stopping ? 'A cancelar' : 'A processar') : query.status === 'completed' ? 'Concluído' : query.status === 'error' ? 'Erro' : query.status === 'cancelled' ? 'Cancelado' : 'Fala ou escreve o teu pedido'}
+                {voice.busy ? 'A preparar o teu pedido por voz' : processing ? (stopping ? 'A aguardar cancelamento' : query.pendingApproval ? 'A aguardar aprovação' : 'A processar') : query.status === 'completed' ? 'Concluído' : query.status === 'error' ? 'Erro' : query.status === 'cancelled' ? 'Cancelado' : 'Fala ou escreve o teu pedido'}
               </ThemedText>
             </View>
 
             <View style={styles.progress}>
+              {processing && query.pendingApproval && <CartApprovalPanel key={query.pendingApproval.id}
+                approval={query.pendingApproval} blocked={query.decisionBlocked} busy={query.decisionSending}
+                cancelBusy={cancelling} onDecide={decide} onCancel={cancel} onRefresh={refresh} />}
               <FrostedSurface style={styles.composer}>
                 <ThemedText accessibilityRole="header" style={[styles.sectionLabel, text]}>O teu pedido</ThemedText>
                 {!connectionConfigured && <ThemedText style={[styles.disclaimer, secondary]}>Preenche o endereço e o token em Definições.</ThemedText>}
@@ -100,12 +114,12 @@ export default function CallScreen() {
                   placeholder="Escreve o que queres procurar…"
                   placeholderTextColor={colors.secondary}
                   multiline
-                  maxLength={500}
+                  maxLength={maxRequestLength}
                   editable={!inputLocked}
                   style={[styles.input, text, { backgroundColor: colors.opaqueSurface, borderColor: colors.edge }]}
                 />
                 <View style={styles.composerFooter}>
-                  <ThemedText style={[styles.disclaimer, secondary]}>{request.length}/500</ThemedText>
+                  <ThemedText style={[styles.disclaimer, secondary]}>{request.length}/{maxRequestLength}</ThemedText>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Enviar pedido ao agente"
@@ -120,25 +134,29 @@ export default function CallScreen() {
                     <ThemedText style={[styles.sendLabel, { color: colors.background }]}>{processing ? (stopping ? 'A cancelar…' : 'A processar…') : 'Enviar'}</ThemedText>
                   </Pressable>
                   {processing && canCancel && (
-                    <Pressable accessibilityRole="button" disabled={stopping}
-                      accessibilityState={{ disabled: stopping, busy: stopping }}
+                    <Pressable accessibilityRole="button" disabled={cancelling}
+                      accessibilityState={{ disabled: cancelling, busy: cancelling }}
                       onPress={() => { Keyboard.dismiss(); void cancel(); }}
-                      style={({ pressed }) => [styles.cancel, stopping && styles.disabled, pressed && styles.pressed]}>
+                      style={({ pressed }) => [styles.cancel, cancelling && styles.disabled, pressed && styles.pressed]}>
                       <ThemedText style={[styles.sendLabel, text]}>Cancelar pedido</ThemedText>
                     </Pressable>
                   )}
                 </View>
                 {!!cancelError && <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>{cancelError}</ThemedText>}
               </FrostedSurface>
+              {processing && !!query.notice && <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>{query.notice}</ThemedText>}
+              {processing && query.reconnecting && <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.cancel}>
+                <ThemedText style={[styles.sendLabel, text]}>Verificar ligação nas Definições</ThemedText>
+              </Pressable>}
               {processing || latest ? (
                 <FrostedSurface style={styles.liveActivity}>
                   <ThemedText style={[styles.disclaimer, secondary]}>Atividade do agente</ThemedText>
                   <ThemedText accessibilityLiveRegion="polite" style={[styles.activityMessage, text]}>
-                    {latest ? `${elapsedTime(latest.elapsed_ms)} · ${latest.description}` : 'A preparar o pedido…'}
+                    {latest ? `${elapsedTime(latest.elapsed_ms)} · ${latest.description}${'status' in latest ? ` (${activityStatus(String(latest.status))})` : ''}` : 'A preparar o pedido…'}
                   </ThemedText>
                   {operations.slice(0, -1).reverse().map((operation, index) => (
                     <ThemedText key={operations.length - index - 2} style={[styles.disclaimer, secondary]}>
-                      {elapsedTime(operation.elapsed_ms)} · {operation.description}
+                      {elapsedTime(operation.elapsed_ms)} · {operation.description}{'status' in operation ? ` (${activityStatus(String(operation.status))})` : ''}
                     </ThemedText>
                   ))}
                   {processing && query.reconnecting && <ThemedText accessibilityLiveRegion="polite" style={[styles.disclaimer, secondary]}>

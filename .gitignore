@@ -45,6 +45,7 @@ __pycache__/
 !/backend/tests/artifacts/.gitkeep
 .pytest_cache/
 .ruff_cache/
+.codex/config.toml
 build/
 
 # typescript

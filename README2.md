@@ -1,10 +1,17 @@
 # Call2Cart — Comandos rápidos no Windows
 
+Para o **Codex com perfil persistente**, seguir [o novo procedimento de login manual](backend/tests/BROWSER_PERSISTENCE.md#configurar-e-fazer-login-manual). O comando de perfil antigo mais abaixo pertence ao fluxo anterior da aplicação.
 
-## Arrancar o backend com o .env (em backend/)
 
-cmd no backend
-.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 1 --env-file .env
+## Arrancar o backend com o .env
+
+PowerShell ou CMD, dentro de `backend/`:
+
+```powershell
+.\start.cmd
+```
+
+Da raiz do projeto: `.\backend\start.cmd`. O comando usa o ambiente `.venv` e o `.env` da pasta correta. Se o Call2Cart já estiver ativo na porta 8000, não inicia outra instância. Quando iniciar uma nova instância, mantém esse terminal aberto.
 
 
 powershell

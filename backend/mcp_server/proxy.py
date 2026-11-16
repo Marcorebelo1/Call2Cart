@@ -11,22 +11,29 @@ from fastmcp.client.transports import StdioTransport
 from fastmcp.server import create_proxy
 
 
-def build_proxy(output_dir: Path):
+def build_playwright_client(output_dir: Path, *, extra_args: tuple[str, ...] = (),
+                            cli: Path | None = None,
+                            package: str = "@playwright/mcp@latest"):
     # Localiza o executável usado para iniciar o Playwright MCP.
-    npx = shutil.which("npx")
-    if npx is None:
-        raise RuntimeError("npx was not found; install Node.js and reopen the terminal.")
+    command = shutil.which("node" if cli is not None else "npx")
+    if command is None:
+        raise RuntimeError("Node.js launcher was not found; install Node.js and reopen the terminal.")
     output_dir.mkdir(parents=True, exist_ok=True)
     
     # Cliente interno: usa a pasta recebida do nosso cliente para esta execução.
-    playwright = Client(
+    return Client(
         StdioTransport(
-            command=npx,
-            args=["-y", "@playwright/mcp@latest", "--output-dir", str(output_dir.resolve())],
+            command=command,
+            args=([str(cli.resolve())] if cli is not None else ["-y", package])
+                 + ["--output-dir", str(output_dir.resolve()), *extra_args],
             cwd=str(Path(__file__).resolve().parents[1]),
         ),
         name="Playwright MCP",
     )
+
+
+def build_proxy(output_dir: Path):
+    playwright = build_playwright_client(output_dir)
     # O FastMCP encaminha descoberta, chamadas e resultados sem duplicar ferramentas.
     return create_proxy(playwright, name="Call2Cart MCP Proxy")
 

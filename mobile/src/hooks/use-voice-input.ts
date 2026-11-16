@@ -21,7 +21,7 @@ async function voiceDeadline<T>(action: () => Promise<T>, stage: string, millise
   } finally { clearTimeout(timer); }
 }
 
-export function useVoiceInput(address: string, token: string, onText: (text: string) => void, stopSpeech: () => Promise<void>) {
+export function useVoiceInput(address: string, token: string, onText: (text: string) => void, stopSpeech: () => Promise<void>, maxRequestLength = 500) {
   // Preset usado na cópia funcional; a conversão para 16 kHz é feita no PC.
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder, 250);
@@ -130,11 +130,11 @@ export function useVoiceInput(address: string, token: string, onText: (text: str
         if (transcript && !failure) {
           // Só altera o rascunho. Nunca invoca send() ou o agente.
           onText(transcript);
-          update('review', transcript.length > 500 ? 'A transcrição excede 500 caracteres. Encurta o pedido antes de enviar.' : 'Revê a transcrição abaixo e toca em Enviar pedido quando estiver correta.');
+          update('review', transcript.length > maxRequestLength ? `A transcrição excede ${maxRequestLength} caracteres. Encurta o pedido antes de enviar.` : 'Revê a transcrição abaixo e toca em Enviar pedido quando estiver correta.');
         } else update('error', failure);
       } else if (['cancelling'].includes(state.current)) update('idle', 'Gravação ou transcrição cancelada. O pedido anterior foi mantido.');
     }
-  }, [address, token, recorder, onText, cleanup, update]);
+  }, [address, token, recorder, onText, cleanup, update, maxRequestLength]);
 
   useEffect(() => { finishRef.current = finish; }, [finish]);
 
