@@ -137,7 +137,7 @@ class ShoppingResultIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         lock = asyncio.Lock()
         await lock.acquire()
-        with tempfile.TemporaryDirectory() as root, patch("api.codex.AppServer", Adapter), patch("api.codex.ARTIFACTS", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch("api.codex.AppServer", Adapter), patch("api.codex.LOG_ROOT", Path(root)):
             await run_job(job, lock, Settings())
         self.assertEqual(job.result.description, "Resultado observado.")
         self.assertEqual(job.result.products[0].url, URL)

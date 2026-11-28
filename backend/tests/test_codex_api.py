@@ -56,7 +56,7 @@ class CodexApiTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.token = "fixture-api-token"
         for context in [patch.dict(os.environ, {"CALL2CART_API_TOKEN": self.token}),
-                        patch("api.codex.AppServer", FakeAdapter), patch("api.codex.ARTIFACTS", Path(self.temp.name))]:
+                        patch("api.codex.AppServer", FakeAdapter), patch("api.codex.LOG_ROOT", Path(self.temp.name))]:
             context.start()
             self.addCleanup(context.stop)
         FakeAdapter.instances, FakeAdapter.release, FakeAdapter.fail = [], False, False
@@ -102,6 +102,9 @@ class CodexApiTests(unittest.TestCase):
         status, initial = self.request(body={"text": "Procura um produto."})
         self.assertEqual(status, 202)
         self.assertEqual(initial["status"], "running")
+        log = app.state.codex_jobs[initial["id"]].log.directory
+        self.assertIn("[INPUT] Procura um produto.", (log / "session.log").read_text(encoding="utf-8"))
+        self.assertFalse((log / "diagnostic.json").exists())
         _, running = self.request(f"/agent/codex/sessions/{initial['id']}")
         self.assertIsNone(running["session"])
         self.assertTrue(any(op["status"] == "running" for op in running["operations"]))

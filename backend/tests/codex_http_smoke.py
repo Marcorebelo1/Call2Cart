@@ -9,6 +9,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -24,7 +25,7 @@ def main(cli: str | None, cancel_only: bool = False):
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime("codex-http-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     results = []
-    with local_server(app) as base:
+    with patch("api.codex.LOG_ROOT", output / "sessions"), local_server(app) as base:
         def request(path="", body=None):
             req = Request(base + "/agent/codex/sessions" + path,
                           data=json.dumps(body).encode() if body is not None else None,
@@ -61,7 +62,7 @@ def main(cli: str | None, cancel_only: bool = False):
                         result["observed"].append(operation)
                         print(result["label"], operation["status"], operation["description"], flush=True)
                 assert len({op["id"] for op in body["operations"]}) == len(body["operations"])
-                metrics_file = Path("tests/artifacts") / body["run_id"] / "playwright" / "metrics.jsonl"
+                metrics_file = app.state.codex_jobs[body["id"]].log.directory / "playwright" / "metrics.jsonl"
                 proxy_running = False
                 if cancel and metrics_file.exists():
                     lines = metrics_file.read_text(encoding="utf-8").splitlines()
@@ -85,7 +86,7 @@ def main(cli: str | None, cancel_only: bool = False):
                 if body["status"] not in {"running", "cancelling"}:
                     result["status"] = body["status"]
                     result["answer"] = (body.get("session") or {}).get("description")
-                    diagnostic = Path("tests/artifacts") / body["run_id"] / "diagnostic.json"
+                    diagnostic = app.state.codex_jobs[body["id"]].log.directory / "diagnostic.json"
                     # Terminal state and diagnostics are written on the same event-loop tick.
                     result["metrics"] = json.loads(diagnostic.read_text(encoding="utf-8"))
                     assert result["metrics"]["resources_closed"]

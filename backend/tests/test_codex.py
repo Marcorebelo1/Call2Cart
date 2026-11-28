@@ -38,7 +38,7 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
                            command=[sys.executable, str(FIXTURE), scenario])
         lock = asyncio.Lock()
         await lock.acquire()
-        with patch("api.codex.AppServer", return_value=client), patch("api.codex.ARTIFACTS", Path(self.temp.name)):
+        with patch("api.codex.AppServer", return_value=client), patch("api.codex.LOG_ROOT", Path(self.temp.name)):
             task = asyncio.create_task(run_job(job, lock, settings or self.settings))
             if cancel:
                 await self.wait_for(lambda: any(op.tool for op in job.operations.values()))
@@ -50,6 +50,10 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(lock.locked())
         self.assertTrue(client.closed)
         self.assertIsNotNone(client.process.returncode)
+        log = (job.log.directory / "session.log").read_text(encoding="utf-8")
+        self.assertIn("[RESULT]", log)
+        self.assertNotIn("DO_NOT_EXPOSE", log)
+        self.assertNotIn("SECRET_ERROR", log)
         return job
 
     async def test_handshake_events_final_answer_and_redacted_diagnostics(self):
@@ -94,7 +98,7 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
         client = self.client("handshake_hang", job.event)
         lock = asyncio.Lock()
         await lock.acquire()
-        with patch("api.codex.AppServer", return_value=client), patch("api.codex.ARTIFACTS", Path(self.temp.name)):
+        with patch("api.codex.AppServer", return_value=client), patch("api.codex.LOG_ROOT", Path(self.temp.name)):
             await run_job(job, lock, self.settings)
         self.assertEqual(job.status, "cancelled")
         self.assertTrue(client.closed)

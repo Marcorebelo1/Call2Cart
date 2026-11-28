@@ -12,6 +12,7 @@ import tempfile
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -26,7 +27,7 @@ def main(cli: str, export: Path):
         raise ValueError("Exporta primeiro o bundle web Expo.")
     os.environ.update(CALL2CART_API_TOKEN="local-fixture-only", CALL2CART_PLAYWRIGHT_CLI=cli,
                       CALL2CART_CODEX_BROWSER_MODE="persistent")
-    with tempfile.TemporaryDirectory(prefix="call2cart-mobile-test-") as temporary, local_shop() as shop, local_server(app) as backend:
+    with patch("api.codex.LOG_ROOT", Path("tests/artifacts/mobile-web-sessions")), tempfile.TemporaryDirectory(prefix="call2cart-mobile-test-") as temporary, local_shop() as shop, local_server(app) as backend:
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(Path(temporary) / "profile")
         shop_url, cart, mutations, _ = shop
         stopped = threading.Event()

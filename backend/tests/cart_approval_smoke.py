@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -141,7 +142,7 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime("cart-approval-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     records = []
-    with tempfile.TemporaryDirectory(prefix="call2cart-cart-test-") as temporary, local_shop() as shop, local_server(app) as base:
+    with patch("api.codex.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-cart-test-") as temporary, local_shop() as shop, local_server(app) as base:
         url, cart, mutations, reads = shop
         records.append({"label": "independent_mcp", **asyncio.run(independent_mcp(cli, output, Path(temporary) / "independent-profile", url))})
         profile = Path(temporary) / "profile"
@@ -201,8 +202,18 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
                         record.update(status=body["status"], final_approvals=body["approvals"], cart=dict(cart),
                                       mutations=mutations[before:], profile_preserved=profile.is_dir(),
                                       answer=(body.get("session") or {}).get("description"), summary=body.get("session"))
-                        diagnostic = Path("tests/artifacts") / body["run_id"] / "diagnostic.json"
+                        diagnostic = app.state.codex_jobs[body["id"]].log.directory / "diagnostic.json"
                         record["metrics"] = json.loads(diagnostic.read_text(encoding="utf-8"))
+                        session_log = diagnostic.with_name("session.log")
+                        timeline = session_log.read_text(encoding="utf-8")
+                        assert "[INPUT]" in timeline and "[TOOL]" in timeline and "[RESULT]" in timeline
+                        assert "[APPROVAL]" in timeline if seen else True
+                        for approval in body["approvals"]:
+                            assert f"[{approval['status'].upper()}]" in timeline
+                        assert "### Snapshot" not in timeline and "<html" not in timeline
+                        assert timeline.count("[TOOL]") == record["metrics"]["mcp_calls"]
+                        record["session_log"] = str(session_log)
+                        record["timeline_checked"] = True
                         assert record["metrics"]["resources_closed"]
                         assert body["status"] == ("cancelled" if cancel else "completed"), body.get("error_code")
                         if cancel:

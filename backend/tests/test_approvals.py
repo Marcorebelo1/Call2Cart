@@ -128,7 +128,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
                 return "completed"
         lock = asyncio.Lock()
         await lock.acquire()
-        with tempfile.TemporaryDirectory() as root, patch("api.codex.AppServer", Adapter), patch("api.codex.ARTIFACTS", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch("api.codex.AppServer", Adapter), patch("api.codex.LOG_ROOT", Path(root)):
             work = asyncio.create_task(run_job(job, lock, Settings(task_timeout=.05)))
             while job.approvals.pending is None:
                 await asyncio.sleep(.001)
@@ -164,7 +164,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
                 return "completed"
         lock = asyncio.Lock()
         await lock.acquire()
-        with tempfile.TemporaryDirectory() as root, patch("api.codex.AppServer", Adapter), patch("api.codex.ARTIFACTS", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch("api.codex.AppServer", Adapter), patch("api.codex.LOG_ROOT", Path(root)):
             await run_job(job, lock, Settings())
         self.assertEqual(job.status, "cancelled")
         self.assertFalse(lock.locked())
@@ -177,7 +177,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as root:
             client = AppServer(Settings(), Path(root), job.event,
                                command=[sys.executable, str(Path(__file__).with_name("fake_codex.py")), "turn_error"])
-            with patch("api.codex.AppServer", return_value=client), patch("api.codex.ARTIFACTS", Path(root)):
+            with patch("api.codex.AppServer", return_value=client), patch("api.codex.LOG_ROOT", Path(root)):
                 await run_job(job, lock, Settings())
         self.assertEqual(job.status, "error")
         self.assertEqual(job.metrics["turn_error_kind"], "other")

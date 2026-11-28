@@ -18,6 +18,9 @@ from approvals import APPROVAL_TRANSPORT_SECONDS
 
 
 BACKEND = Path(__file__).resolve().parents[1]
+# True: mostra o browser durante a navegação.
+# False: executa em modo headless.
+BROWSER_HEADED = True
 SERVER = "call2cart"
 EXCLUDED = {"browser_evaluate", "browser_run_code", "browser_run_code_unsafe"}
 ISOLATION_CONFIG = {
@@ -110,10 +113,12 @@ def restricted_config(output: Path, settings: Settings, inherited_servers: dict,
                       browser_output: Path | None = None, approval_env: dict | None = None) -> dict:
     args = ["-m", "mcp_server.server", "--output-dir", str(output / "playwright"),
             "--navigation-timeout", str(settings.rpc_timeout)]
+    if BROWSER_HEADED:
+        args.append("--headed")
     if settings.browser_mode == "persistent":
         args += ["--browser-mode", "persistent", "--profile-dir", str(profile_directory(settings.browser_profile_dir))]
-        if browser_output:
-            args += ["--browser-output-dir", str(browser_output)]
+    if browser_output:
+        args += ["--browser-output-dir", str(browser_output)]
     if settings.playwright_cli:
         cli = Path(settings.playwright_cli).resolve()
         if not cli.is_file():
@@ -223,16 +228,17 @@ class AppServer:
             pass
 
     async def execute(self, text: str):
+        self.on_event("integration/starting", {})
         executable = shutil.which("codex")
         if self.command is None and not executable:
             raise CodexError("not_installed", "O Codex CLI não foi encontrado no PC.")
         self.output.mkdir(parents=True, exist_ok=True)
         self.metrics["browser_mode"] = self.settings.browser_mode
+        self.private_output = TemporaryDirectory(prefix="call2cart-browser-")
         if self.settings.browser_mode == "persistent":
             try:
                 self.profile_lease = ProfileLease(profile_directory(self.settings.browser_profile_dir))
                 self.profile_lease.__enter__()
-                self.private_output = TemporaryDirectory(prefix="call2cart-browser-")
             except ProfileBusy as error:
                 raise CodexError("profile_busy", str(error)) from error
             except (OSError, ValueError) as error:
@@ -273,12 +279,14 @@ class AppServer:
         except OSError as error:
             raise CodexError("startup", "Não foi possível iniciar o Codex de forma isolada.") from error
         self.metrics["process_start_ms"] = round((perf_counter() - start) * 1000)
+        self.on_event("integration/processStarted", {})
         self.reader = asyncio.create_task(self._read())
         self.stderr_reader = asyncio.create_task(self._drain_stderr())
         await self.request("initialize", {"clientInfo": {"name": "call2cart", "version": "0.1.0"},
                                          "capabilities": {"experimentalApi": True}}, self.settings.startup_timeout)
         await self.send({"method": "initialized", "params": {}})
         self.metrics["handshake_ms"] = self.elapsed()
+        self.on_event("integration/initialized", {})
         account = await self.request("account/read", {"refreshToken": False})
         if (account.get("account") or {}).get("type") != "chatgpt":
             raise CodexError("authentication", "Inicia sessão no Codex com a tua conta ChatGPT no PC.")
@@ -319,6 +327,7 @@ class AppServer:
                                                "sandboxPolicy": {"type": "readOnly", "networkAccess": False}})
         self.turn_id = turn["turn"]["id"]
         self.metrics["turn_start_ms"] = self.elapsed()
+        self.on_event("integration/turnStarted", {})
         result = await asyncio.shield(self.finished)
         self.metrics["turn_end_ms"] = self.elapsed()
         if result["status"] not in {"completed", "interrupted"}:
@@ -338,6 +347,7 @@ class AppServer:
 
     async def interrupt(self):
         if self.thread_id and self.turn_id and not self.finished.done():
+            self.on_event("integration/interruptRequested", {})
             with suppress(CodexError, TimeoutError):
                 async with asyncio.timeout(self.settings.cancel_timeout):
                     await self.request("turn/interrupt", {"threadId": self.thread_id, "turnId": self.turn_id})
@@ -347,6 +357,7 @@ class AppServer:
     async def close(self):
         if self.closed:
             return
+        self.on_event("integration/closing", {})
         cleanup_start = perf_counter()
         try:
             if self.settings.browser_mode == "persistent" and self.thread_id and self.process and self.process.returncode is None:
@@ -393,3 +404,4 @@ class AppServer:
         self.closed = True
         self.metrics["cleanup_ms"] = self.elapsed()
         self.metrics["cleanup_duration_ms"] = round((perf_counter() - cleanup_start) * 1000)
+        self.on_event("integration/closed", {})

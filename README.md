@@ -150,6 +150,23 @@ npx expo export --platform web --output-dir .expo/phase4-web
 
 Exportar JavaScript/assets não equivale a compilar nem testar um binário iOS. Resultados desta entrega e checklist do iPhone: [relatório final](PHASE4_DELIVERY.md). Relatórios em `backend/tests/*.md` e `mobile/tests/MOBILE_CODEX.md` são evidência histórica; os comandos atuais estão neste README.
 
+## Logs de execução
+
+As sessões da API/mobile escrevem em `backend/logs/AAAA-MM-DD/HH-mm-ss_ID/`, com hora local e offset explícito. O ID completo consta dos metadados. `session.log` é a cronologia incremental em português: pedido filtrado, etapas observadas, ferramentas/argumentos permitidos, decisões, verificações e resultado. `diagnostic.json` contém as métricas finais; `playwright/metrics.jsonl` é um auxiliar técnico do MCP. Os testes usam temporários ou `backend/tests/artifacts/`, sem misturar dados de utilização real.
+
+Em `backend/`, escolhe a pasta da execução e acompanha o ficheiro:
+
+```powershell
+Get-ChildItem .\logs -Directory -Recurse
+Get-Content -LiteralPath '.\logs\AAAA-MM-DD\HH-mm-ss_ID\session.log' -Tail 30 -Wait
+```
+
+Substitui os marcadores pelo caminho observado. Ctrl+C termina a leitura. Há um único nível de detalhe seguro, sem dumps DEBUG. Um log sem evento final pode indicar encerramento inesperado; não prova conclusão.
+
+Não são guardados reasoning/chain-of-thought, snapshots/HTML completos, resultados brutos do browser, áudio, cookies, cabeçalhos, credenciais ou stderr nativo. A filtragem centralizada mascara padrões conhecidos de segredos, URLs de autenticação e valores conhecidos do ambiente; formulários desconhecidos omitem o texto. **A filtragem não é infalível:** os pedidos e descrições sanitizados continuam a ser dados privados. A pasta está ignorada pelo Git; revê qualquer log antes de o partilhar.
+
+A retenção é manual, sem remoção por idade. Depois de confirmar que a execução terminou, podes eliminar apenas a pasta escolhida com `Remove-Item -LiteralPath '.\logs\AAAA-MM-DD\HH-mm-ss_ID' -Recurse`. Nenhum log de utilização é eliminado automaticamente. Os smokes podem voltar a gerar artefactos de teste após a limpeza inicial.
+
 ## Limitações
 
 - HTTP na LAN não cifra token nem áudio. Usar apenas rede de confiança; não expor backend, MCP ou perfil à Internet.

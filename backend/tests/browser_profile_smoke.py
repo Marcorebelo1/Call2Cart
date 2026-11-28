@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -136,7 +137,7 @@ def main(cli: str):
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime("browser-profile-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     records = []
-    with tempfile.TemporaryDirectory(prefix="call2cart-profile-test-") as temporary, fixture_page() as fixture, local_server(app) as base:
+    with patch("api.codex.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-profile-test-") as temporary, fixture_page() as fixture, local_server(app) as base:
         profile = Path(temporary) / "profile"
         url, observations, entered, release = fixture
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(profile)
@@ -168,7 +169,7 @@ def main(cli: str):
                     cancelled = True
                     release.set()
                 if body["status"] not in {"running", "cancelling"}:
-                    diagnostic = json.loads((Path("tests/artifacts") / body["run_id"] / "diagnostic.json").read_text(encoding="utf-8"))
+                    diagnostic = json.loads((app.state.codex_jobs[body["id"]].log.directory / "diagnostic.json").read_text(encoding="utf-8"))
                     record = {"label": label, "status": body["status"], "observations": observations[before:],
                               "metrics": diagnostic, "profile_exists": profile.is_dir()}
                     if cancelled:

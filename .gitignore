@@ -43,6 +43,7 @@ __pycache__/
 *.egg-info/
 /backend/tests/artifacts/*
 !/backend/tests/artifacts/.gitkeep
+/backend/logs/
 .pytest_cache/
 .ruff_cache/
 .codex/config.toml
