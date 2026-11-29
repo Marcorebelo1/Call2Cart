@@ -15,30 +15,34 @@ label = "Codex"
 kind = "codex"
 
 [[models]]
+# 32k medidos: ~10 GB, 61% na GPU, ~42 s para 24k tokens (RTX 4060 8 GB).
 id = "ollama:qwen3:8b"
 label = "Qwen3 8B"
 kind = "ollama"
 model = "qwen3:8b"
-context_tokens = 16384
+context_tokens = 32768
 think = true
 
 [[models]]
+# 65k medidos: 8,6 GB, 65% na GPU, ~34 s para 52k tokens.
 id = "ollama:qwen3.5:9b-q4_K_M"
 label = "Qwen3.5 9B"
 kind = "ollama"
 model = "qwen3.5:9b-q4_K_M"
-context_tokens = 16384
+context_tokens = 65536
 think = true
 
 [[models]]
+# 32k medidos: ~79 s para 26k tokens.
 id = "ollama:gemma4:12b"
 label = "Gemma 4 12B"
 kind = "ollama"
 model = "gemma4:12b"
-context_tokens = 16384
+context_tokens = 32768
 think = true
 
 [[models]]
+# Mais lento: com 32k, ~8 min para 22k tokens (61% na CPU). Fica em 16k.
 id = "ollama:gpt-oss:20b"
 label = "GPT-OSS 20B"
 kind = "ollama"

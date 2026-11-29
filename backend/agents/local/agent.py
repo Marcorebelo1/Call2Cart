@@ -17,7 +17,7 @@ from pydantic import ValidationError
 
 from agents.base import Agent, AgentError, AgentEvents, AgentOutcome
 from agents.llm.client import ChatResponse, LLMClient, LLMError
-from agents.local.context import Conversation
+from agents.local.context import PAGE_TOOL, PAGE_TOOL_SCHEMA, Conversation
 from agents.local.guardrails import Guardrails, Limits
 from agents.local.mcp_tools import BrowserTools, ToolResult, inline_refs
 from agents.prompts import load
@@ -65,7 +65,7 @@ class LocalAgent(Agent):
         self.closed = False
         self.metrics = {"agent": "local", "model": model, "context_tokens": llm.context_tokens, "llm_calls": 0,
                         "llm_ms": 0, "prompt_tokens": 0, "output_tokens": 0, "largest_prompt_tokens": 0,
-                        "finish_rejections": 0, "truncated_results": 0, "guardrails": []}
+                        "finish_rejections": 0, "truncated_results": 0, "paged_results": 0, "guardrails": []}
         self.stop = asyncio.Event()
         self.runner: asyncio.Task | None = None
         self.guard: Guardrails | None = None
@@ -94,11 +94,11 @@ class LocalAgent(Agent):
             raise AgentError("mcp_configuration", "O catálogo MCP não tem as ferramentas esperadas.")
         self.events.stage("Ferramentas MCP disponíveis")
         self.events.ready(f"Agente local pronto ({self.model}).")
-        self.guard = Guardrails(self.settings.limits, names | {"finish"})
+        self.guard = Guardrails(self.settings.limits, names | {"finish", PAGE_TOOL})
         conversation = Conversation(system_prompt(), text, self.llm.context_tokens)
         self.events.message("system", content=conversation.messages[0]["content"])
         self.events.message("user", content=text)
-        schemas = [*tools.schemas, FINISH_TOOL]
+        schemas = [*tools.schemas, PAGE_TOOL_SCHEMA, FINISH_TOOL]
         step = 0
         while not self.stop.is_set():
             response = await self.chat(conversation.messages, schemas)
@@ -116,12 +116,19 @@ class LocalAgent(Agent):
                 if outcome:
                     return outcome
             self.metrics["truncated_results"] = conversation.truncated_results
+            self.metrics["paged_results"] = conversation.paged_results
         return AgentOutcome("interrupted")
 
     async def handle(self, call_id: str, call, conversation: Conversation, tools) -> AgentOutcome | None:
         problem = self.guard.check(call.name, call.arguments)
         if problem:
             conversation.tool(call.name, call.id, "Error: " + problem)
+            return None
+        if call.name == PAGE_TOOL:
+            self.events.tool_started(call_id, PAGE_TOOL, call.arguments)
+            conversation.page_part(call.id, call.arguments)
+            self.events.tool_finished(call_id, PAGE_TOOL, ok=not conversation.messages[-1]["content"].startswith("Error"),
+                                      duration_ms=0, result=None, error=None)
             return None
         if call.name == "finish":
             result, error = parse_finish(call.arguments)

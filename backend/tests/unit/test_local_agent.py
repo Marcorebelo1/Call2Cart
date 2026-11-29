@@ -39,6 +39,22 @@ class LocalAgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(FakeTools.instances[-1].exited and llm.closed and agent.closed)
         self.assertIn("cart_request_approval", llm.seen[0][0]["content"])  # Shared policy in the system prompt.
 
+    async def test_large_pages_arrive_in_parts_and_nothing_is_cut(self):
+        page = "".join(f"- link 'Produto {index}' [ref=e{index}]\n" for index in range(400))
+        llm = ScriptedLLM(calls(("browser_snapshot", {})), calls(("read_page_part", {"part": 2})),
+                          calls(("read_page_part", {"part": 99})), finish(), context_tokens=4000)
+        agent, events = agent_with(llm, {"browser_snapshot": ToolResult(True, page)})
+        await agent.execute("Procura o produto 399")
+        first, second, invalid = (llm.seen[index][-1]["content"] for index in (1, 2, 3))
+        self.assertTrue(first.startswith("[Page part 1 of "))
+        self.assertIn("read_page_part with part=2", first)
+        self.assertTrue(second.startswith("[Page part 2 of "))
+        self.assertEqual([m["content"] for m in llm.seen[2] if m["role"] == "tool"][0], OMITTED)
+        self.assertIn("part must be a number", invalid)
+        parts = agent.metrics["paged_results"]
+        self.assertEqual((parts, agent.metrics["truncated_results"]), (1, 0))
+        self.assertIn(("started", "read_page_part"), events.items)
+
     async def test_text_reply_is_nudged_back_to_tools(self):
         llm = ScriptedLLM(ChatResponse(content="Vou procurar."), finish())
         agent, _ = agent_with(llm)
@@ -192,3 +208,12 @@ class UnverifiedChangeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(job.result.cart_changes, [])
         self.assertIn("não conseguiu confirmar", job.result.description)
         self.assertIn("unverified_change", job.metrics["violations"])
+
+
+class PageSplitTests(unittest.TestCase):
+    def test_parts_rejoin_to_the_original_text(self):
+        from agents.local.context import split_lines
+        text = "linha curta\n" * 50 + "x" * 2500 + "\nfim\n"
+        parts = split_lines(text, 1000)
+        self.assertEqual("".join(parts), text)
+        self.assertTrue(all(len(part) <= 1000 for part in parts))

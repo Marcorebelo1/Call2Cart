@@ -60,6 +60,8 @@ def describe(tool: str, arguments: dict | None) -> str:
         return f"A escolher uma opção em {quoted(element)}" if element else "A escolher uma opção"
     if tool == "browser_press_key":
         return f"A premir a tecla {quoted(args.get('key', ''), 20)}"
+    if tool == "read_page_part":
+        return f"A ler a parte {args.get('part', '?')} da página"
     if tool == "browser_hover":
         return f"A apontar para {quoted(element)}" if element else "A apontar para um elemento"
     return {
