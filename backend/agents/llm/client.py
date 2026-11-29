@@ -26,9 +26,10 @@ class ChatResponse:
 
 
 class LLMError(Exception):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, detail: str = ""):
         super().__init__(message)
-        self.code = code
+        # Provider's own error text: for the detailed log only, never the app.
+        self.code, self.detail = code, detail
 
 
 class LLMClient(Protocol):

@@ -11,6 +11,16 @@ from fastmcp.exceptions import ToolError
 from approvals import APPROVAL_TRANSPORT_SECONDS, CartProposal
 
 
+# Approval only authorises: the cart is unchanged until the agent acts on the page.
+NEXT_STEPS = {
+    "approved": "Nothing has changed yet. Now perform this exact operation on the store page (click the controls), "
+                "then read the cart to verify the product and quantity.",
+    "rejected": "Do not perform this operation. Continue with the remaining items, if any.",
+    "expired": "Do not perform this operation. Continue with the remaining items, if any.",
+    "cancelled": "Stop the task without further cart changes.",
+}
+
+
 def approval_server() -> FastMCP:
     server = FastMCP("Call2Cart approvals")
 
@@ -47,12 +57,12 @@ def approval_server() -> FastMCP:
                 response = await client.post(url, headers={"Authorization": "Bearer " + token},
                                              json=proposal.model_dump(mode="json"))
             if response.status_code == 410:
-                return {"approval_id": None, "decision": "cancelled"}
+                return {"approval_id": None, "decision": "cancelled", "next_step": NEXT_STEPS["cancelled"]}
             response.raise_for_status()
             result = response.json()
             if result.get("decision") not in {"approved", "rejected", "expired", "cancelled"}:
                 raise ValueError("Invalid decision")
-            return result
+            return {**result, "next_step": NEXT_STEPS[result["decision"]]}
         except (httpx.HTTPError, ValueError):
             raise ToolError("O serviço de aprovação não respondeu corretamente. Nenhuma alteração está autorizada.") from None
 

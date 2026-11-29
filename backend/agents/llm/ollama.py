@@ -1,5 +1,6 @@
 """Cliente Ollama local: /api/chat com chamada nativa de ferramentas."""
 
+import re
 from time import perf_counter
 from uuid import uuid4
 
@@ -43,7 +44,10 @@ class OllamaClient:
         if response.status_code == 404:
             raise LLMError("model_not_found", f"O modelo {self.model} não está instalado no Ollama.")
         if response.status_code >= 400:
-            raise LLMError("ollama_error", "O Ollama recusou o pedido ao modelo.")
+            detail = response.text[:1000]
+            # Ollama answers 500 when it cannot parse the model's own tool-call output.
+            code = "malformed_output" if re.search(r"syntax error|parse|unmarshal|invalid character", detail, re.I) else "ollama_error"
+            raise LLMError(code, "O Ollama recusou o pedido ao modelo.", detail)
         try:
             data = response.json()
             return from_ollama(data, round((perf_counter() - start) * 1000))

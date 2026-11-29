@@ -1,22 +1,45 @@
 # Call2Cart
 
-Assistente de compras por texto ou voz, com interface de chamada no iPhone. O Codex pesquisa e compara produtos no browser do PC, solicita aprovação para alterar o carrinho e devolve uma resposta, produtos com links e alterações verificadas. O Resumo mostra a última sessão; o Histórico conserva sessões anteriores, incluindo erros e cancelamentos.
+Assistente de compras por texto ou voz, com interface de chamada no iPhone. Um agente pesquisa e compara produtos no browser do PC, em qualquer supermercado online indicado no pedido, solicita aprovação para alterar o carrinho e devolve uma resposta, produtos com links e alterações verificadas. O Resumo mostra a última sessão; o Histórico conserva sessões anteriores, incluindo erros, cancelamentos e o modelo usado.
 
 ## Arquitetura
 
 ```text
 iPhone — React Native / Expo / TypeScript
-  │ HTTP: texto, áudio, progresso por polling, decisões e cancelamento
-FastAPI — sessões em memória, autenticação e aprovações
-  │ JSON-RPC / stdio
-Codex app-server — um agente, conta ChatGPT do PC
-  │ MCP / stdio
-Call2Cart MCP Server — proxy independente + cart_request_approval
+  │ HTTP: texto, áudio, modelo escolhido, progresso por polling, decisões e cancelamento
+FastAPI — sessões em memória, autenticação e aprovações (sessions/run.py)
+  │
+  ├─ CodexAgent  (harness externo)  JSON-RPC/stdio → Codex app-server, conta ChatGPT do PC
+  └─ LocalAgent  (o nosso loop)     agents/local + LLMClient → Ollama no PC
+  │ MCP / stdio — o mesmo servidor para os dois agentes
+Call2Cart MCP Server — proxy Playwright + cart_request_approval + bloqueio de checkout
   │ MCP / stdio
 Microsoft Playwright MCP → browser local → website
 ```
 
-O mobile grava/transcreve para um rascunho editável; **só Enviar inicia a execução**. STT local: Parakeet v3, com endpoint Whisper também disponível. TTS: `expo-speech`. O Codex escolhe as ferramentas autonomamente; não existem scripts de compras por loja ou um ciclo de raciocínio implementado em Python. Checkout, pagamentos e encomendas estão fora do âmbito.
+Há dois agentes com o mesmo contrato (`agents/base.py`), as mesmas ferramentas e as mesmas regras de negócio (`agents/prompts/shopping_policy.md`); só muda o "cérebro":
+
+- **Codex (harness externo):** o Codex corre o ciclo do agente — prompt de sistema próprio, contexto, chamadas a ferramentas. O backend configura-o, isola-o e observa os eventos.
+- **Agente local:** o ciclo é nosso (`agents/local/agent.py`): envia o pedido ao modelo, executa as ferramentas que ele pede, mantém o contexto dentro da janela do modelo, aplica guardrails e valida o resultado final (ferramenta `finish`). Serve para comparar modelos e perceber se uma falha vem do loop/prompt ou da capacidade do modelo.
+
+O mobile grava/transcreve para um rascunho editável; **só Enviar inicia a execução**. STT local: Parakeet v3, com endpoint Whisper também disponível. TTS: `expo-speech`. Os agentes escolhem as ferramentas autonomamente; não existem scripts de compras por loja. Checkout, pagamentos e encomendas estão fora do âmbito e são bloqueados no servidor MCP.
+
+### Estrutura do backend
+
+```text
+api/routes/        HTTP: agent.py (modelos, sessões, aprovações), speech.py
+agents/base.py     Agent, AgentEvents, AgentOutcome — o contrato comum
+agents/registry.py models.toml → que agente construir para cada modelo
+agents/codex/      harness externo: app_server.py (JSON-RPC), config.py (isolamento), events.py
+agents/local/      o nosso loop: agent.py, guardrails.py, context.py, mcp_tools.py
+agents/llm/        LLMClient e OllamaClient
+agents/prompts/    prompts em Markdown (regras comuns + mecânica do loop local)
+mcp_server/        server.py, tools/ (aprovação), middleware/ (métricas, checkout), browser/ (perfil)
+sessions/          run.py (ciclo de vida da sessão), models.py, session_log.py, activity.py
+approvals/  speech/  runtime/ (árvore de processos Windows)
+tests/unit, tests/smoke, tests/fixtures (loja fictícia), tests/support
+models.toml        modelos oferecidos à app, por ordem; o primeiro é o predefinido
+```
 
 ## Preparar no Windows
 
@@ -62,6 +85,17 @@ Opcional, para o endpoint Whisper:
 
 Os modelos ficam em `.models/`, ignorada pelo Git. Os pedidos da app não iniciam downloads. A transcrição é local; o agente Codex precisa de ligação ao serviço ChatGPT.
 
+### Agente local — Ollama
+
+Instala o [Ollama](https://ollama.com), deixa-o a correr e descarrega os modelos listados em `backend/models.toml`, por exemplo:
+
+```powershell
+ollama pull qwen3:8b
+ollama list
+```
+
+O backend **não** arranca o Ollama: se não estiver a correr, o pedido falha com "O Ollama não está a correr no PC". `GET /agent/models` devolve sempre todos os modelos do `models.toml`. Cada entrada define `context_tokens` (num_ctx), `think` e, opcionalmente, `temperature` e `max_tool_calls`. Mais contexto gasta mais VRAM; modelos maiores do que a VRAM correm parcialmente na CPU e ficam bem mais lentos. `CALL2CART_OLLAMA_URL` muda o endereço (por defeito `http://127.0.0.1:11434`).
+
 ## Iniciar e ligar o iPhone
 
 Na raiz, num terminal que permanece aberto:
@@ -82,13 +116,13 @@ npx expo start --lan
 
 Abre com Expo Go compatível com SDK 58. PC e iPhone devem estar na mesma rede local de confiança. Consulta `ipconfig` no PC e, no iPhone, abre `http://IP-DO-PC:8000/health`: deve responder `{"status":"ok"}`. Se necessário, permite a porta 8000 apenas na rede privada do Firewall do Windows. `localhost` no iPhone refere-se ao próprio iPhone.
 
-Nas Definições da app, coloca `http://IP-DO-PC:8000` e o token configurado no PC. O endereço pode ser pré-preenchido por `EXPO_PUBLIC_CALL2CART_BACKEND_URL` em `mobile/.env.development.local`. **O token é introduzido na app e fica apenas em memória**: reintroduz após recarregar. Variáveis `EXPO_PUBLIC_*` são texto público no bundle e não servem para credenciais. Áudio temporário é apagado após transcrição; o histórico guarda apenas os campos públicos da sessão.
+Nas Definições da app, coloca `http://IP-DO-PC:8000` e o token configurado no PC; a lista de modelos aparece a seguir, agrupada em harness externo e agente local. A escolha fica guardada no dispositivo e vai em cada pedido. O endereço pode ser pré-preenchido por `EXPO_PUBLIC_CALL2CART_BACKEND_URL` em `mobile/.env.development.local`. **O token é introduzido na app e fica apenas em memória**: reintroduz após recarregar. Variáveis `EXPO_PUBLIC_*` são texto público no bundle e não servem para credenciais. Áudio temporário é apagado após transcrição; o histórico guarda apenas os campos públicos da sessão.
 
 O nome apresentado e o pacote npm são Call2Cart. O slug `MechaniCall` e o scheme `mechanicall` são identificadores de compatibilidade preservados para evitar alterar a identidade Expo/deep links. As chaves `call2cart-history-v1` e `call2cart-active-codex-v1` mantêm-se. Não é necessária reinstalação por esta limpeza.
 
 ## Perfil persistente e login manual
 
-Em `backend/.env`, define `CALL2CART_CODEX_BROWSER_MODE=persistent`. Sem isso, o modo `isolated` descarta a autenticação ao terminar. O perfil dedicado fica, por defeito, em `%LOCALAPPDATA%\Call2Cart\browser-profile`, fora do repositório. Não utiliza o perfil habitual do Chrome.
+Em `backend/.env`, define `CALL2CART_BROWSER_MODE=persistent` (o nome antigo `CALL2CART_CODEX_BROWSER_MODE` continua aceite; o perfil e os tempos limite seguem a mesma regra). Vale para os dois agentes. Sem isso, o modo `isolated` descarta a autenticação ao terminar. O perfil dedicado fica, por defeito, em `%LOCALAPPDATA%\Call2Cart\browser-profile`, fora do repositório. Não utiliza o perfil habitual do Chrome.
 
 Sem tarefas de browser em execução, em `backend/`:
 
@@ -96,7 +130,7 @@ Sem tarefas de browser em execução, em `backend/`:
 .\.venv\Scripts\python.exe -m mcp_server.browser.prepare
 ```
 
-O helper abre o Continente numa janela visível, sem LLM. Faz login **apenas nessa janela** e prime Enter no terminal para fechar e guardar corretamente. Se usares caminhos personalizados no `.env`, passa os mesmos com `--profile-dir` e `--playwright-cli` ao helper; este não carrega `.env` automaticamente. Nunca removas locks do Chromium nem abras o mesmo perfil em simultâneo.
+O helper abre o Continente numa janela visível, sem LLM (`--url https://www.auchan.pt/` para outra loja; podes também abrir outros separadores na mesma janela). Faz login **apenas nessa janela** e prime Enter no terminal para fechar e guardar corretamente; não feches o browser pelo X. Se usares caminhos personalizados no `.env`, passa os mesmos com `--profile-dir` e `--playwright-cli` ao helper; este não carrega `.env` automaticamente. Nunca removas locks do Chromium nem abras o mesmo perfil em simultâneo.
 
 Inicia depois uma tarefa nova e confirma visualmente a reutilização da sessão. Login real e reutilização de autenticação no Continente continuam pendentes de validação do utilizador. Uma alteração ao carrinho real requer autorização explícita para essa execução e aprovação na app. Nenhuma password segue para o agente.
 
@@ -108,18 +142,27 @@ Autorizar não significa sucesso: o agente executa e observa o carrinho antes de
 
 Limitação: a autorização semântica depende do agente. Ferramentas genéricas como `browser_click` não fornecem uma barreira transacional que classifique todas as mutações de qualquer loja. O sistema não garante proteção contra um agente que desrespeite as instruções. Conteúdo da página é tratado como dados não confiáveis. Validar numa loja fictícia antes de utilizar contas reais.
 
+### Guardrails
+
+- **De código (hard), no servidor MCP, para os dois agentes:** `mcp_server/middleware/checkout_guard.py` recusa navegar para URLs de checkout/pagamento, recusa cliques em elementos como "Finalizar compra" ou "Pagar" e, se uma página de checkout abrir, só permite sair dela. Páginas de carrinho continuam permitidas, mesmo sob `/checkout/`. É heurístico por palavras genéricas, não específico de uma loja; cada bloqueio fica registado como violação.
+- **Do loop local (`agents/local/guardrails.py`):** máximo de chamadas a ferramentas, aviso e paragem após chamadas idênticas repetidas, erro explicativo para ferramentas desconhecidas ou argumentos inválidos, pedido para continuar quando o modelo responde sem ferramentas e validação do `finish`. Não escolhem ações nem escondem ferramentas.
+- **De prompt (soft):** as regras de `agents/prompts/shopping_policy.md`; o modelo pode desobedecer, por isso as anteriores existem.
+
 ## API e MCP
 
 ```text
 GET  /health                              # público
 POST /speech/transcribe                   # Whisper, áudio binário
 POST /speech/transcribe/parakeet           # Parakeet, áudio binário
-POST /agent/codex/sessions                 # {"text":"..."}, até 2000 caracteres
-GET  /agent/codex/sessions/{id}
-POST /agent/codex/sessions/{id}/cancel
-POST /agent/codex/sessions/{id}/approvals/{approval_id}/decision
+GET  /agent/models                        # [{"id","label","kind"}] do models.toml
+POST /agent/sessions                      # {"text":"...", "model":"ollama:qwen3:8b"}; sem model usa o primeiro
+GET  /agent/sessions/{id}
+POST /agent/sessions/{id}/cancel
+POST /agent/sessions/{id}/approvals/{approval_id}/decision
                                           # {"approved":true|false}
 ```
+
+A rota antiga `/agent/codex/sessions` foi removida; o progresso e o resumo mantêm o mesmo JSON, com o campo `model` acrescentado.
 
 Todas as rotas de voz/sessão exigem `Authorization: Bearer ...`. `/docs` descreve o contrato público. Uma tarefa de browser por processo; usar **um worker**. A rota interna de aprovação é restrita a loopback e a um segredo temporário por execução, diferente do token do iPhone; não é uma API pública.
 
@@ -135,7 +178,16 @@ Em `backend/`:
 .\.venv\Scripts\python.exe -m tests.smoke.browser_profile_smoke --playwright-cli CAMINHO-CLI-OFICIAL
 ```
 
-Os dois smokes usam Codex/Playwright reais, páginas locais e perfis temporários, sem contas nem compras. `--quick` omite as esperas longas de expiração; não altera a aprovação em produção. O primeiro verifica o carrinho pelo servidor da loja fictícia e testa também um cliente MCP independente. Os artefactos ficam em `backend/tests/artifacts/`, ignorados pelo Git.
+Os dois smokes usam Codex/Playwright reais, páginas locais e perfis temporários, sem contas nem compras. `--quick` omite as esperas longas de expiração; não altera a aprovação em produção. O primeiro verifica o carrinho pelo servidor da loja fictícia (`tests/fixtures/shop.py`) e testa também um cliente MCP independente. Os artefactos ficam em `backend/tests/artifacts/`, ignorados pelo Git.
+
+Casos de uso com qualquer modelo (preços, ver carrinho, adicionar, várias unidades, lista, reduzir, remover, esvaziar):
+
+```powershell
+.\.venv\Scripts\python.exe -m tests.smoke.use_cases --model ollama:qwen3:8b --store fixture --case all --playwright-cli CAMINHO-CLI-OFICIAL
+.\.venv\Scripts\python.exe -m tests.smoke.use_cases --model codex --store continente --case precos --playwright-cli CAMINHO-CLI-OFICIAL
+```
+
+O script usa a mesma API da app e decide cada aprovação explicitamente (`--approve all|none|ask`); o backend nunca aprova sozinho. Na loja fictícia verifica o carrinho real do servidor e grava `results.json`. Em `--store continente|auchan` usa o perfil persistente com login e **altera o carrinho real dessa conta**: correr apenas com autorização do dono da conta. A loja fictícia de pé, sem agente: `.\.venv\Scripts\python.exe -m tests.fixtures.shop`.
 
 Em `mobile/`:
 
@@ -152,18 +204,24 @@ Exportar JavaScript/assets não equivale a compilar nem testar um binário iOS. 
 
 ## Logs de execução
 
-As sessões da API/mobile escrevem em `backend/logs/AAAA-MM-DD/HH-mm-ss_ID/`, com hora local e offset explícito. O ID completo consta dos metadados. `session.log` é a cronologia incremental em português: pedido filtrado, etapas observadas, ferramentas/argumentos permitidos, decisões, verificações e resultado. `diagnostic.json` contém as métricas finais; `playwright/metrics.jsonl` é um auxiliar técnico do MCP. Os testes usam temporários ou `backend/tests/artifacts/`, sem misturar dados de utilização real.
+As sessões da API/mobile escrevem em `backend/logs/AAAA-MM-DD/HH-mm-ss_ID/`, com hora local e offset explícito:
 
-Em `backend/`, escolhe a pasta da execução e acompanha o ficheiro:
+```text
+resumo.md              vista limpa: pedido, modelo, um passo por linha, aprovações e resultado
+detalhe/sessao.json    modelo, parâmetros, duração, tokens, guardrails acionadas, métricas
+detalhe/passos.jsonl   cada etapa, chamada a ferramenta (argumentos, resultado, tempo) e aprovação
+detalhe/conversa.jsonl mensagens trocadas com o modelo, raciocínio incluído
+detalhe/snapshots/     resultados grandes do browser (páginas), referenciados em passos.jsonl
+```
+
+O `resumo.md` é escrito à medida que a sessão avança. Em `backend/`:
 
 ```powershell
 Get-ChildItem .\logs -Directory -Recurse
-Get-Content -LiteralPath '.\logs\AAAA-MM-DD\HH-mm-ss_ID\session.log' -Tail 30 -Wait
+Get-Content -LiteralPath '.\logs\AAAA-MM-DD\HH-mm-ss_ID\resumo.md' -Tail 30 -Wait
 ```
 
-Substitui os marcadores pelo caminho observado. Ctrl+C termina a leitura. Há um único nível de detalhe seguro, sem dumps DEBUG. Um log sem evento final pode indicar encerramento inesperado; não prova conclusão.
-
-Não são guardados reasoning/chain-of-thought, snapshots/HTML completos, resultados brutos do browser, áudio, cookies, cabeçalhos, credenciais ou stderr nativo. A filtragem centralizada mascara padrões conhecidos de segredos, URLs de autenticação e valores conhecidos do ambiente; formulários desconhecidos omitem o texto. **A filtragem não é infalível:** os pedidos e descrições sanitizados continuam a ser dados privados. A pasta está ignorada pelo Git; revê qualquer log antes de o partilhar.
+Um log sem secção "Resultado" pode indicar encerramento inesperado; não prova conclusão. O detalhe serve para diagnosticar se uma falha vem do loop/prompt ou do modelo e por isso guarda páginas completas e o raciocínio. Tudo passa pela filtragem centralizada (segredos conhecidos, tokens, cookies, emails, números de cartão, URLs de autenticação); áudio, cookies do browser, credenciais e stderr nativo não são guardados. **A filtragem não é infalível e não remove nomes próprios ou moradas visíveis numa página com login:** os logs são dados privados, ficam só no PC e a pasta está ignorada pelo Git. Revê qualquer log antes de o partilhar.
 
 A retenção é manual, sem remoção por idade. Depois de confirmar que a execução terminou, podes eliminar apenas a pasta escolhida com `Remove-Item -LiteralPath '.\logs\AAAA-MM-DD\HH-mm-ss_ID' -Recurse`. Nenhum log de utilização é eliminado automaticamente. Os smokes podem voltar a gerar artefactos de teste após a limpeza inicial.
 
@@ -175,3 +233,4 @@ A retenção é manual, sem remoção por idade. Depois de confirmar que a execu
 - Cancelar impede continuação, mas não desfaz alterações já executadas. Sem resultado final estruturado, alterações parciais podem ficar sem detalhe no resumo; verificar o website.
 - O Continente pode alterar a interface ou exigir consentimento/região/CAPTCHA. Não existem bypasses nem garantia de sucesso. Login autenticado/carrinho real e regressão final no iPhone exigem validação manual.
 - O Codex depende de acesso, disponibilidade e limites da conta ChatGPT. O MVP não é uma solução para compras sem supervisão.
+- O agente local depende do modelo e da VRAM: modelos pequenos são lentos (dezenas de segundos por passo) e podem falhar onde o Codex consegue. Se uma página não couber no contexto, o resultado é encurtado com uma nota explícita (o Ollama cortaria o início da conversa sem aviso); a métrica `truncated_results` regista-o.

@@ -168,7 +168,20 @@ class Job:
             return outcome.answer
         self.report.products, self.cart_changes = result_lists(
             outcome.result, self.approvals.history, self.links, self.approval_windows, self.metrics["tools"])
-        return outcome.result.answer
+        return outcome.result.answer + self.unverified_note()
+
+    def unverified_note(self) -> str:
+        """The answer may claim changes the session could not confirm; say so in the app."""
+        verified = {change.approval_id for change in self.cart_changes}
+        missing = [entry for entry in self.approvals.history if entry.status == "approved" and entry.id not in verified]
+        if not missing:
+            return ""
+        self.metrics["violations"].append("unverified_change")
+        if self.log:
+            self.log.step(f"Guardrail: {len(missing)} operação(ões) aprovada(s) sem verificação no carrinho")
+        items = ", ".join(approval_text(entry.proposal.model_dump(mode="json")) for entry in missing)
+        return (f"\n\nAtenção: o Call2Cart não conseguiu confirmar no carrinho estas operações aprovadas: {items}. "
+                "Verifica o carrinho no website.")
 
     def summary_lines(self) -> list[str]:
         lines = [f"Duração: {round(self.report.elapsed_ms() / 1000)} s · {self.metrics['mcp_calls']} chamadas a ferramentas"]

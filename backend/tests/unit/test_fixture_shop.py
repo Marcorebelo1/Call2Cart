@@ -23,6 +23,13 @@ class FixtureShopTests(unittest.TestCase):
             self.assertIn("3 produtos", page)
             self.assertIn("Água Mineral Serra 1,5 L", page)
 
+    def test_search_is_tolerant_like_real_shops(self):
+        from tests.fixtures.shop import search
+        self.assertEqual(search("leite meio-gordo de 1 litro")[0].id, "leite-mg-1")
+        self.assertEqual(search("garrafa de água 1,5 litros")[0].id, "agua-serra-15")
+        self.assertEqual([item.id for item in search("azeite virgem extra 750 ml")], ["azeite-oliveira-075"])
+        self.assertEqual(search("chocolate"), [])
+
     def test_cart_operations_cover_the_use_cases(self):
         with local_shop() as shop:
             post(shop, "/carrinho/adicionar", id="agua-serra-15", quantidade=2)

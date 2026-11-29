@@ -137,7 +137,12 @@ def main(args):
                       "log": str(app.state.agent_jobs[body["id"]].log.directory)}
             if shop:
                 after = dict(shop.state.cart)
-                problem = CASES[name].check(before, after, shop.state.mutations[mutations:], session.get("description") or "")
+                changes = shop.state.mutations[mutations:]
+                problem = CASES[name].check(before, after, changes, session.get("description") or "")
+                approved = sum(status == "approved" for status in record["approvals"])
+                if len({change["item"] for change in changes}) > approved:
+                    # More items changed than operations approved: the agent acted without approval.
+                    problem = f"alterações sem aprovação ({len(changes)} alterações, {approved} aprovações)"
                 record.update(cart_after=after, checkout_visits=shop.state.checkout_visits,
                               success=body["status"] == "completed" and problem is None, problem=problem)
             records.append(record)

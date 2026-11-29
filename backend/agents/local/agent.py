@@ -27,6 +27,7 @@ from mcp_server.browser.profile import BROWSING_TOOLS
 
 PUBLIC_TOOLS = BROWSING_TOOLS | {"cart_request_approval"}
 MAX_FINISH_REJECTIONS = 3
+MAX_MALFORMED_RETRIES = 2
 FINISH_TOOL = {"type": "function", "function": {
     "name": "finish",
     "description": "End the task with the final result for the user. Call it exactly once, when the task is done or cannot be done.",
@@ -149,6 +150,16 @@ class LocalAgent(Agent):
         return result
 
     async def chat(self, messages: list[dict], schemas: list[dict]) -> ChatResponse | None:
+        """One model reply; malformed generations are sampled again a couple of times."""
+        for attempt in range(MAX_MALFORMED_RETRIES + 1):
+            try:
+                return await self.chat_once(messages, schemas)
+            except AgentError as error:
+                if error.code != "malformed_output" or attempt == MAX_MALFORMED_RETRIES:
+                    raise
+                self.metrics["malformed_retries"] = self.metrics.get("malformed_retries", 0) + 1
+
+    async def chat_once(self, messages: list[dict], schemas: list[dict]) -> ChatResponse | None:
         """One model call that a cancellation can interrupt; None when stopped."""
         call = asyncio.create_task(self.llm.chat(messages, schemas))
         stopped = asyncio.create_task(self.stop.wait())
@@ -164,6 +175,8 @@ class LocalAgent(Agent):
         try:
             response = call.result()
         except LLMError as error:
+            if error.detail:
+                self.events.message("error", code=error.code, detail=error.detail)
             raise AgentError(error.code, str(error)) from None
         self.record(response)
         return response

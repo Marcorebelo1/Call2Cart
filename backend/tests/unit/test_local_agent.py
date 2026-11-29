@@ -1,4 +1,5 @@
 import asyncio
+import json
 import unittest
 from functools import partial
 
@@ -78,6 +79,12 @@ class LocalAgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("finish was rejected", llm.seen[1][-1]["content"])
         self.assertEqual(agent.metrics["finish_rejections"], 1)
 
+    async def test_malformed_model_output_is_sampled_again(self):
+        llm = ScriptedLLM(LLMError("malformed_output", "x", "XML syntax error"), finish("Pronto."))
+        agent, _ = agent_with(llm)
+        outcome = await agent.execute("Procura arroz")
+        self.assertEqual((outcome.result.answer, agent.metrics["malformed_retries"]), ("Pronto.", 1))
+
     async def test_model_errors_keep_their_code(self):
         llm = ScriptedLLM(LLMError("ollama_unavailable", "O Ollama não está a correr no PC."))
         agent, _ = agent_with(llm)
@@ -147,3 +154,41 @@ class LocalSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Modelo: ollama:qwen3:8b", summary)
         self.assertTrue(job.agent.closed and llm.closed)
         self.assertFalse(lock.locked())
+
+
+class UnverifiedChangeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_answer_is_flagged_when_an_approved_change_was_never_observed(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        from agents.registry import find_model, load_models
+        from agents.settings import Settings
+        from approvals import CartProposal
+        from sessions.run import Job, run_job
+
+        model = find_model("ollama:qwen3:8b", load_models())
+        job = Job("Adiciona duas águas", model)
+        proposal = CartProposal(shop="Mercado Demo", operation="add", product_name="Água 1,5 L", quantity=2)
+
+        class ApprovingTools(FakeTools):
+            async def call(self, name, arguments):
+                if name == "cart_request_approval":
+                    self.called.append((name, arguments))
+                    task = asyncio.create_task(job.approvals.request(proposal))
+                    await asyncio.sleep(0)
+                    job.approvals.decide(job.approvals.pending.id, True)
+                    return ToolResult(True, json.dumps(await task))
+                return await super().call(name, arguments)
+
+        llm = ScriptedLLM(calls(("cart_request_approval", {"proposal": proposal.model_dump(mode="json")})),
+                          finish("Adicionei 2 garrafas de água."))
+        lock = asyncio.Lock()
+        await lock.acquire()
+        with tempfile.TemporaryDirectory() as root, patch("sessions.run.LOG_ROOT", Path(root)), \
+                patch("agents.registry.OllamaClient", return_value=llm), patch("agents.local.agent.BrowserTools", ApprovingTools):
+            await run_job(job, lock, Settings())
+        self.assertEqual(job.status, "completed")
+        self.assertEqual(job.result.cart_changes, [])
+        self.assertIn("não conseguiu confirmar", job.result.description)
+        self.assertIn("unverified_change", job.metrics["violations"])

@@ -43,9 +43,11 @@ def describe(tool: str, arguments: dict | None) -> str:
         return f"A abrir {site(args.get('url', ''))}"
     if tool == "browser_type":
         text = args.get("text")
-        if SEARCH_FIELD.search(element) and not SENSITIVE_FIELD.search(element) and isinstance(text, str):
+        if SENSITIVE_FIELD.search(element) or not isinstance(text, str):
+            return "A escrever num campo da página"
+        if SEARCH_FIELD.search(element) or args.get("submit") is True:
             return f"A pesquisar por {quoted(text)}"
-        return "A escrever num campo da página"
+        return f"A escrever {quoted(text)}"
     if tool == "browser_click":
         return f"A clicar em {quoted(element)}" if element else "A clicar na página"
     if tool == "browser_find":

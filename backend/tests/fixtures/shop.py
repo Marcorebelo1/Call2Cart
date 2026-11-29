@@ -49,9 +49,17 @@ def normalized(text: str) -> str:
     return "".join(character for character in plain if not unicodedata.combining(character))
 
 
+STOP_WORDS = {"de", "da", "do", "das", "dos", "com", "sem", "para", "e", "um", "uma", "litro", "litros", "garrafa", "garrafas", "pacote"}
+
+
 def search(query: str) -> list[Item]:
-    words = normalized(query).split()
-    return [item for item in CATALOG.values() if words and all(word in normalized(item.name) for word in words)]
+    """Tolerant like real shop searches: most meaningful words must match, best matches first."""
+    words = [word for word in normalized(query).replace(",", " ").split() if len(word) > 1 and word not in STOP_WORDS]
+    if not words:
+        return []
+    scored = [(sum(word in normalized(item.name) for word in words), item) for item in CATALOG.values()]
+    needed = max(1, (len(words) + 1) // 2)
+    return [item for score, item in sorted(scored, key=lambda pair: -pair[0]) if score >= needed]
 
 
 @dataclass
