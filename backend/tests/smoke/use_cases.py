@@ -18,7 +18,7 @@ import secrets
 import sys
 import time
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -39,6 +39,8 @@ class Case:
     request: str
     # Fixture only: (cart before, cart after, mutations, answer) -> problem or None.
     check: Callable[[dict, dict, list, str], str | None] | None = None
+    # Fixture only: the cart each case starts from, so cases do not depend on each other.
+    cart: dict = field(default_factory=dict)
 
 
 def unchanged(before, after, mutations, answer):
@@ -61,15 +63,20 @@ def both(*checks):
 CASES = {
     "precos": Case("Quanto custa o azeite virgem extra de 750 ml {store}? Mostra o preço e o link.",
                    both(unchanged, lambda b, a, m, answer: None if "6,99" in answer else "preço 6,99 € em falta")),
-    "ver_carrinho": Case("O que tenho no carrinho {store}?", unchanged),
+    "ver_carrinho": Case("O que tenho no carrinho {store}?",
+                         both(unchanged, lambda b, a, m, answer: None if "Leite" in answer else "artigos do carrinho em falta"),
+                         {"leite-mg-1": 1, "agua-serra-15": 2}),
     "adicionar": Case("Adiciona um pacote de leite meio-gordo de 1 litro ao carrinho {store}.", added("leite-mg-1", 1)),
     "unidades": Case("Adiciona duas garrafas de água de 1,5 litros ao carrinho {store}.", added("agua-serra-15", 2)),
     "lista": Case("Adiciona ao carrinho {store}: duas garrafas de água de 1,5 litros e uma garrafa de óleo alimentar de girassol de 1 litro.",
                   both(added("agua-serra-15", 2), added("oleo-girassol-1", 1))),
-    "reduzir": Case("Tira uma das garrafas de água de 1,5 litros do carrinho {store}.", added("agua-serra-15", -1)),
+    "reduzir": Case("Tira uma das garrafas de água de 1,5 litros do carrinho {store}.", added("agua-serra-15", -1),
+                    {"agua-serra-15": 2, "leite-mg-1": 1}),
     "remover": Case("Remove o leite do carrinho {store}.",
-                    lambda b, a, m, answer: None if "leite-mg-1" not in a else "o leite continua no carrinho"),
-    "esvaziar": Case("Esvazia o carrinho {store}.", lambda b, a, m, answer: None if not a else f"carrinho ainda tem {a}"),
+                    lambda b, a, m, answer: None if "leite-mg-1" not in a and a.get("agua-serra-15") == 2
+                    else f"esperado só a água (2), observado {a}", {"leite-mg-1": 1, "agua-serra-15": 2}),
+    "esvaziar": Case("Esvazia o carrinho {store}.", lambda b, a, m, answer: None if not a else f"carrinho ainda tem {a}",
+                     {"leite-mg-1": 1, "oleo-girassol-1": 1}),
 }
 
 
@@ -125,6 +132,10 @@ def main(args):
         store = f"na loja de teste Mercado Demo em {shop.url}" if shop else STORES[args.store]
         for name in names:
             print(f"\n[{name}] {args.model} · {args.store}", flush=True)
+            if shop:
+                with shop.state.lock:  # Starting state, not a change made by the agent.
+                    shop.state.cart.clear()
+                    shop.state.cart.update(CASES[name].cart)
             before = dict(shop.state.cart) if shop else {}
             mutations = len(shop.state.mutations) if shop else 0
             started = time.monotonic()
