@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from api.main import app
-from tests.smoke.cart_approval_smoke import local_shop
+from tests.fixtures.shop import local_shop
 from tests.support.http_server import local_server
 
 
@@ -29,7 +29,7 @@ def main(cli: str, export: Path):
                       CALL2CART_CODEX_BROWSER_MODE="persistent")
     with patch("api.routes.agent.LOG_ROOT", Path("tests/artifacts/mobile-web-sessions")), tempfile.TemporaryDirectory(prefix="call2cart-mobile-test-") as temporary, local_shop() as shop, local_server(app) as backend:
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(Path(temporary) / "profile")
-        shop_url, cart, mutations, _ = shop
+        shop_url, cart, mutations = shop.url, shop.state.cart, shop.state.mutations
         stopped = threading.Event()
 
         class Handler(SimpleHTTPRequestHandler):
