@@ -11,12 +11,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from agents.codex import Settings
-from api.codex import Job, run_job
+from agents.codex.config import Settings
+from api.routes.agent import Job, run_job
 from approvals import CartProposal
 from mcp_server.server import Metrics
 from sessions.session_logger import Redactor, SessionLog
-from tests.test_codex_api import FakeAdapter
+from tests.unit.test_codex_api import FakeAdapter
 
 
 class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
@@ -24,7 +24,7 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        context = patch("api.codex.LOG_ROOT", self.root)
+        context = patch("api.routes.agent.LOG_ROOT", self.root)
         context.start()
         self.addCleanup(context.stop)
 
@@ -130,7 +130,7 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
                         await asyncio.sleep(1)
                     self.callback("item/completed", {"item": {"id": "answer", "type": "agentMessage", "phase": "final_answer", "text": "Resultado público."}})
                     return "completed"
-            with patch("api.codex.AppServer", Adapter):
+            with patch("api.routes.agent.AppServer", Adapter):
                 if mode == "directory_failure":
                     with patch.object(Path, "mkdir", side_effect=PermissionError("PRIVATE_PATH")), self.assertLogs("call2cart.logs", "WARNING") as logs:
                         await run_job(job, lock, Settings())

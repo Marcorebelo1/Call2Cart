@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 
-REPOSITORY = Path(__file__).resolve().parents[2]
+REPOSITORY = Path(__file__).resolve().parents[3]
 MARKER = ".call2cart-profile"
 BROWSING_TOOLS = {"browser_navigate", "browser_navigate_back", "browser_snapshot", "browser_find",
                   "browser_click", "browser_type", "browser_press_key", "browser_select_option",

@@ -9,8 +9,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agents.codex import AppServer, CodexError, Settings, restricted_config
-from mcp_server.browser_profile import ProfileBusy, ProfileLease, browser_arguments, profile_directory
+from agents.codex.app_server import AppServer
+from agents.codex.config import CodexError, Settings, restricted_config
+from mcp_server.browser.profile import ProfileBusy, ProfileLease, browser_arguments, profile_directory
 from mcp_server.server import Metrics
 
 
@@ -34,7 +35,7 @@ class BrowserProfileTests(unittest.TestCase):
 
     def test_profile_inside_repository_is_rejected(self):
         with self.assertRaises(ValueError):
-            profile_directory(Path(__file__).resolve().parents[1] / "tests" / "artifacts" / "profile")
+            profile_directory(Path(__file__).resolve().parents[2] / "tests" / "artifacts" / "profile")
 
     def test_existing_non_call2cart_profile_is_not_adopted(self):
         with tempfile.TemporaryDirectory() as root:
@@ -47,7 +48,7 @@ class BrowserProfileTests(unittest.TestCase):
             self.assertEqual((directory / "Local State").read_text(), "fixture")
 
     def test_two_independent_processes_conflict_and_can_reuse_after_release(self):
-        code = "import sys; from pathlib import Path; from mcp_server.browser_profile import ProfileLease,ProfileBusy;\ntry:\n with ProfileLease(Path(sys.argv[1])): print('acquired')\nexcept ProfileBusy:\n print('busy')"
+        code = "import sys; from pathlib import Path; from mcp_server.browser.profile import ProfileLease,ProfileBusy;\ntry:\n with ProfileLease(Path(sys.argv[1])): print('acquired')\nexcept ProfileBusy:\n print('busy')"
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root) / "profile"
             with ProfileLease(directory):
@@ -74,7 +75,7 @@ class PersistentProtocolTests(unittest.IsolatedAsyncioTestCase):
             directory = Path(root) / "profile"
             settings = Settings(browser_mode="persistent", browser_profile_dir=str(directory), cleanup_timeout=2)
             client = AppServer(settings, Path(root) / "output", lambda *a: None,
-                               command=[sys.executable, str(Path(__file__).with_name("fake_codex.py")), "normal"])
+                               command=[sys.executable, str(Path(__file__).parents[1] / "support" / "fake_codex.py"), "normal"])
             try:
                 self.assertEqual(await client.execute("fixture"), "completed")
                 with self.assertRaises(ProfileBusy):

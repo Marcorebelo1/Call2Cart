@@ -9,11 +9,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agents.codex import AppServer, CodexError, Settings
-from api.codex import Job, run_job
+from agents.codex.app_server import AppServer
+from agents.codex.config import CodexError, Settings
+from api.routes.agent import Job, run_job
 
 
-FIXTURE = Path(__file__).with_name("fake_codex.py")
+FIXTURE = Path(__file__).parents[1] / "support" / "fake_codex.py"
 
 
 class CodexTests(unittest.IsolatedAsyncioTestCase):
@@ -38,7 +39,7 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
                            command=[sys.executable, str(FIXTURE), scenario])
         lock = asyncio.Lock()
         await lock.acquire()
-        with patch("api.codex.AppServer", return_value=client), patch("api.codex.LOG_ROOT", Path(self.temp.name)):
+        with patch("api.routes.agent.AppServer", return_value=client), patch("api.routes.agent.LOG_ROOT", Path(self.temp.name)):
             task = asyncio.create_task(run_job(job, lock, settings or self.settings))
             if cancel:
                 await self.wait_for(lambda: any(op.tool for op in job.operations.values()))
@@ -98,7 +99,7 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
         client = self.client("handshake_hang", job.event)
         lock = asyncio.Lock()
         await lock.acquire()
-        with patch("api.codex.AppServer", return_value=client), patch("api.codex.LOG_ROOT", Path(self.temp.name)):
+        with patch("api.routes.agent.AppServer", return_value=client), patch("api.routes.agent.LOG_ROOT", Path(self.temp.name)):
             await run_job(job, lock, self.settings)
         self.assertEqual(job.status, "cancelled")
         self.assertTrue(client.closed)

@@ -14,7 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from sessions.models import Activity, SessionReport, SessionSummary
 from sessions.session_logger import SessionLog, error_signal, proposal_details, safe_id, tool_arguments
-from agents.codex import AppServer, CodexError, Settings
+from agents.codex.app_server import AppServer
+from agents.codex.config import CodexError, Settings
 from agents.results import ObservedLinks, decode_result, result_lists
 from api.auth import authorize
 from approvals import Approval, ApprovalBroker, ApprovalConflict, CartProposal
@@ -22,7 +23,7 @@ from approvals import Approval, ApprovalBroker, ApprovalConflict, CartProposal
 
 router = APIRouter(prefix="/agent/codex/sessions", tags=["Codex"], dependencies=[Depends(authorize)])
 internal_router = APIRouter(prefix="/_internal/cart", include_in_schema=False)
-LOG_ROOT = Path(__file__).resolve().parents[1] / "logs"
+LOG_ROOT = Path(__file__).resolve().parents[2] / "logs"
 DESCRIPTIONS = {
     "browser_navigate": ("A abrir uma página.", "Página aberta."),
     "browser_navigate_back": ("A regressar à página anterior.", "Página anterior aberta."),

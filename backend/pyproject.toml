@@ -18,5 +18,5 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["api*", "mcp_server*", "agents*", "approvals*", "sessions*", "speech*"]
+include = ["api*", "mcp_server*", "agents*", "approvals*", "runtime*", "sessions*", "speech*"]
 

@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from api.speech import router as speech_router
-from api.codex import router as codex_router, internal_router
+from api.routes.speech import router as speech_router
+from api.routes.agent import router as codex_router, internal_router
 
 
 @asynccontextmanager

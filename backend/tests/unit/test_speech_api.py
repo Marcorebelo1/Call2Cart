@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 from api.main import app
 from speech.contract import MAX_AUDIO_BYTES, SpeechInputError, SpeechNotReady
 from speech.faster_whisper import transcribe
-from tests.http_server import local_server
+from tests.support.http_server import local_server
 
 
 class SpeechApiTests(unittest.TestCase):
@@ -32,10 +32,10 @@ class SpeechApiTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         self.transcriber = Mock(return_value="Procura leite meio-gordo.")
-        mock = patch("api.speech.transcribe", self.transcriber)
+        mock = patch("api.routes.speech.transcribe", self.transcriber)
         mock.start()
         self.addCleanup(mock.stop)
-        self.agent = patch("api.codex.AppServer")
+        self.agent = patch("api.routes.agent.AppServer")
         self.agent_mock = self.agent.start()
         self.addCleanup(self.agent.stop)
 
@@ -58,7 +58,7 @@ class SpeechApiTests(unittest.TestCase):
 
     def test_parakeet_route_uses_its_own_transcriber(self):
         path = "/speech/transcribe/parakeet"
-        with patch("api.speech.transcribe_parakeet", return_value="Mostra leite.") as parakeet:
+        with patch("api.routes.speech.transcribe_parakeet", return_value="Mostra leite.") as parakeet:
             self.assertEqual(self.request(path=path, token="invalid")[0], 401)
             parakeet.assert_not_called()
             self.assertEqual(self.request(path=path), (200, {"text": "Mostra leite."}))

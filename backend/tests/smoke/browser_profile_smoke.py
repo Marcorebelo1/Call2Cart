@@ -22,8 +22,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from api.main import app
-from mcp_server.browser_profile import ProfileLease
-from tests.http_server import local_server
+from mcp_server.browser.profile import ProfileLease
+from tests.support.http_server import local_server
 
 
 PAGE = b"""<!doctype html><meta charset="utf-8"><title>Call2Cart profile test</title>
@@ -119,7 +119,7 @@ async def occupied_browser(cli: str, profile: Path, url: str, output: Path):
 def preparation_smoke(cli: str):
     with tempfile.TemporaryDirectory(prefix="call2cart-preparation-test-") as temporary, fixture_page() as fixture:
         start = time.perf_counter()
-        result = subprocess.run([sys.executable, "-m", "mcp_server.prepare_browser", "--profile-dir",
+        result = subprocess.run([sys.executable, "-m", "mcp_server.browser.prepare", "--profile-dir",
                                  str(Path(temporary) / "profile"), "--playwright-cli", cli, "--url", fixture[0]],
                                 input="\n", capture_output=True, text=True, encoding="utf-8", timeout=90)
         assert result.returncode == 0, "Preparation helper failed"
@@ -137,7 +137,7 @@ def main(cli: str):
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime("browser-profile-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     records = []
-    with patch("api.codex.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-profile-test-") as temporary, fixture_page() as fixture, local_server(app) as base:
+    with patch("api.routes.agent.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-profile-test-") as temporary, fixture_page() as fixture, local_server(app) as base:
         profile = Path(temporary) / "profile"
         url, observations, entered, release = fixture
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(profile)

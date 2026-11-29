@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from mcp_server.browser_profile import ProfileBusy, ProfileLease, profile_directory
+from mcp_server.browser.profile import ProfileBusy, ProfileLease, profile_directory
 
 
 async def prepare(directory: Path, cli: str | None, url: str):
@@ -21,7 +21,7 @@ async def prepare(directory: Path, cli: str | None, url: str):
                 "--headed", "--output-dir", str(output / "metrics"), "--browser-output-dir", str(output / "browser")]
         if cli:
             args += ["--playwright-cli", cli]
-        parameters = StdioServerParameters(command=sys.executable, args=args, cwd=str(Path(__file__).resolve().parents[1]))
+        parameters = StdioServerParameters(command=sys.executable, args=args, cwd=str(Path(__file__).resolve().parents[2]))
         with open(os.devnull, "w") as errors:
             async with stdio_client(parameters, errlog=errors) as (read, write):
                 async with ClientSession(read, write) as session:

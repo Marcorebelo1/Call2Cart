@@ -18,8 +18,8 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from api.main import app
-from tests.cart_approval_smoke import local_shop
-from tests.http_server import local_server
+from tests.smoke.cart_approval_smoke import local_shop
+from tests.support.http_server import local_server
 
 
 def main(cli: str, export: Path):
@@ -27,7 +27,7 @@ def main(cli: str, export: Path):
         raise ValueError("Exporta primeiro o bundle web Expo.")
     os.environ.update(CALL2CART_API_TOKEN="local-fixture-only", CALL2CART_PLAYWRIGHT_CLI=cli,
                       CALL2CART_CODEX_BROWSER_MODE="persistent")
-    with patch("api.codex.LOG_ROOT", Path("tests/artifacts/mobile-web-sessions")), tempfile.TemporaryDirectory(prefix="call2cart-mobile-test-") as temporary, local_shop() as shop, local_server(app) as backend:
+    with patch("api.routes.agent.LOG_ROOT", Path("tests/artifacts/mobile-web-sessions")), tempfile.TemporaryDirectory(prefix="call2cart-mobile-test-") as temporary, local_shop() as shop, local_server(app) as backend:
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(Path(temporary) / "profile")
         shop_url, cart, mutations, _ = shop
         stopped = threading.Event()

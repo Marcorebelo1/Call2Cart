@@ -13,9 +13,10 @@ import httpx
 from pydantic import ValidationError
 
 from approvals import APPROVAL_SECONDS, ApprovalBroker, ApprovalConflict, CartProposal
-from api.codex import Job, run_job
+from api.routes.agent import Job, run_job
 from api.main import app, lifespan
-from agents.codex import AppServer, Settings, restricted_config
+from agents.codex.app_server import AppServer
+from agents.codex.config import Settings, restricted_config
 
 
 PROPOSAL = {"shop": "Loja de teste", "operation": "add", "product_name": "Leite Demo A", "quantity": 1}
@@ -119,7 +120,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(server["env"]["CALL2CART_APPROVAL_TOKEN"], "private-fixture")
 
     async def test_waiting_for_human_does_not_consume_execution_budget(self):
-        from tests.test_codex_api import FakeAdapter
+        from tests.unit.test_codex_api import FakeAdapter
         job = Job("fixture")
         class Adapter(FakeAdapter):
             async def execute(self, text):
@@ -128,7 +129,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
                 return "completed"
         lock = asyncio.Lock()
         await lock.acquire()
-        with tempfile.TemporaryDirectory() as root, patch("api.codex.AppServer", Adapter), patch("api.codex.LOG_ROOT", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch("api.routes.agent.AppServer", Adapter), patch("api.routes.agent.LOG_ROOT", Path(root)):
             work = asyncio.create_task(run_job(job, lock, Settings(task_timeout=.05)))
             while job.approvals.pending is None:
                 await asyncio.sleep(.001)
@@ -155,7 +156,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(result.is_error)
 
     async def test_simultaneous_completion_cannot_override_requested_cancellation(self):
-        from tests.test_codex_api import FakeAdapter
+        from tests.unit.test_codex_api import FakeAdapter
         job = Job("fixture")
         class Adapter(FakeAdapter):
             async def execute(self, text):
@@ -164,7 +165,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
                 return "completed"
         lock = asyncio.Lock()
         await lock.acquire()
-        with tempfile.TemporaryDirectory() as root, patch("api.codex.AppServer", Adapter), patch("api.codex.LOG_ROOT", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch("api.routes.agent.AppServer", Adapter), patch("api.routes.agent.LOG_ROOT", Path(root)):
             await run_job(job, lock, Settings())
         self.assertEqual(job.status, "cancelled")
         self.assertFalse(lock.locked())
@@ -176,8 +177,8 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
         await lock.acquire()
         with tempfile.TemporaryDirectory() as root:
             client = AppServer(Settings(), Path(root), job.event,
-                               command=[sys.executable, str(Path(__file__).with_name("fake_codex.py")), "turn_error"])
-            with patch("api.codex.AppServer", return_value=client), patch("api.codex.LOG_ROOT", Path(root)):
+                               command=[sys.executable, str(Path(__file__).parents[1] / "support" / "fake_codex.py"), "turn_error"])
+            with patch("api.routes.agent.AppServer", return_value=client), patch("api.routes.agent.LOG_ROOT", Path(root)):
                 await run_job(job, lock, Settings())
         self.assertEqual(job.status, "error")
         self.assertEqual(job.metrics["turn_error_kind"], "other")

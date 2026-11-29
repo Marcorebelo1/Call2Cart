@@ -93,7 +93,7 @@ Em `backend/.env`, define `CALL2CART_CODEX_BROWSER_MODE=persistent`. Sem isso, o
 Sem tarefas de browser em execução, em `backend/`:
 
 ```powershell
-.\.venv\Scripts\python.exe -m mcp_server.prepare_browser
+.\.venv\Scripts\python.exe -m mcp_server.browser.prepare
 ```
 
 O helper abre o Continente numa janela visível, sem LLM. Faz login **apenas nessa janela** e prime Enter no terminal para fechar e guardar corretamente. Se usares caminhos personalizados no `.env`, passa os mesmos com `--profile-dir` e `--playwright-cli` ao helper; este não carrega `.env` automaticamente. Nunca removas locks do Chromium nem abras o mesmo perfil em simultâneo.
@@ -131,8 +131,8 @@ Em `backend/`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -q
-.\.venv\Scripts\python.exe -m tests.cart_approval_smoke --playwright-cli CAMINHO-CLI-OFICIAL --quick --structured-results
-.\.venv\Scripts\python.exe -m tests.browser_profile_smoke --playwright-cli CAMINHO-CLI-OFICIAL
+.\.venv\Scripts\python.exe -m tests.smoke.cart_approval_smoke --playwright-cli CAMINHO-CLI-OFICIAL --quick --structured-results
+.\.venv\Scripts\python.exe -m tests.smoke.browser_profile_smoke --playwright-cli CAMINHO-CLI-OFICIAL
 ```
 
 Os dois smokes usam Codex/Playwright reais, páginas locais e perfis temporários, sem contas nem compras. `--quick` omite as esperas longas de expiração; não altera a aprovação em produção. O primeiro verifica o carrinho pelo servidor da loja fictícia e testa também um cliente MCP independente. Os artefactos ficam em `backend/tests/artifacts/`, ignorados pelo Git.
@@ -148,7 +148,7 @@ npx expo export --platform ios --output-dir .expo/phase4-ios
 npx expo export --platform web --output-dir .expo/phase4-web
 ```
 
-Exportar JavaScript/assets não equivale a compilar nem testar um binário iOS. Resultados desta entrega e checklist do iPhone: [relatório final](PHASE4_DELIVERY.md). Relatórios em `backend/tests/*.md` e `mobile/tests/MOBILE_CODEX.md` são evidência histórica; os comandos atuais estão neste README.
+Exportar JavaScript/assets não equivale a compilar nem testar um binário iOS. Resultados desta entrega e checklist do iPhone: [relatório final](PHASE4_DELIVERY.md). Relatórios em `backend/docs/history/*.md` e `mobile/tests/MOBILE_CODEX.md` são evidência histórica; os comandos atuais estão neste README.
 
 ## Logs de execução
 

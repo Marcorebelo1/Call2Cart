@@ -8,11 +8,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from agents.codex import Settings
+from agents.codex.config import Settings
 from agents.results import ObservedLinks, ShoppingResult, decode_result, public_product_url, result_lists
-from api.codex import Job, run_job
+from api.routes.agent import Job, run_job
 from approvals import Approval, CartProposal
-from tests.test_codex_api import FakeAdapter
+from tests.unit.test_codex_api import FakeAdapter
 
 
 URL = "https://shop.example/product/a"
@@ -137,7 +137,7 @@ class ShoppingResultIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         lock = asyncio.Lock()
         await lock.acquire()
-        with tempfile.TemporaryDirectory() as root, patch("api.codex.AppServer", Adapter), patch("api.codex.LOG_ROOT", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch("api.routes.agent.AppServer", Adapter), patch("api.routes.agent.LOG_ROOT", Path(root)):
             await run_job(job, lock, Settings())
         self.assertEqual(job.result.description, "Resultado observado.")
         self.assertEqual(job.result.products[0].url, URL)

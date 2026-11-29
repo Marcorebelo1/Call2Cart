@@ -11,7 +11,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from api.main import app
-from tests.http_server import local_server
+from tests.support.http_server import local_server
 
 
 class FakeAdapter:
@@ -56,7 +56,7 @@ class CodexApiTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.token = "fixture-api-token"
         for context in [patch.dict(os.environ, {"CALL2CART_API_TOKEN": self.token}),
-                        patch("api.codex.AppServer", FakeAdapter), patch("api.codex.LOG_ROOT", Path(self.temp.name))]:
+                        patch("api.routes.agent.AppServer", FakeAdapter), patch("api.routes.agent.LOG_ROOT", Path(self.temp.name))]:
             context.start()
             self.addCleanup(context.stop)
         FakeAdapter.instances, FakeAdapter.release, FakeAdapter.fail = [], False, False

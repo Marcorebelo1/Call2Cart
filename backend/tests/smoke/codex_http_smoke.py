@@ -14,7 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from api.main import app
-from tests.http_server import local_server
+from tests.support.http_server import local_server
 
 
 def main(cli: str | None, cancel_only: bool = False):
@@ -25,7 +25,7 @@ def main(cli: str | None, cancel_only: bool = False):
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime("codex-http-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     results = []
-    with patch("api.codex.LOG_ROOT", output / "sessions"), local_server(app) as base:
+    with patch("api.routes.agent.LOG_ROOT", output / "sessions"), local_server(app) as base:
         def request(path="", body=None):
             req = Request(base + "/agent/codex/sessions" + path,
                           data=json.dumps(body).encode() if body is not None else None,

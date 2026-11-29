@@ -21,7 +21,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from api.main import app
-from tests.http_server import local_server
+from tests.support.http_server import local_server
 
 
 PRODUCTS = {"A": "Leite Demo A", "B": "Arroz Demo B", "C": "Massa Demo C"}
@@ -142,7 +142,7 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime("cart-approval-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     records = []
-    with patch("api.codex.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-cart-test-") as temporary, local_shop() as shop, local_server(app) as base:
+    with patch("api.routes.agent.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-cart-test-") as temporary, local_shop() as shop, local_server(app) as base:
         url, cart, mutations, reads = shop
         records.append({"label": "independent_mcp", **asyncio.run(independent_mcp(cli, output, Path(temporary) / "independent-profile", url))})
         profile = Path(temporary) / "profile"

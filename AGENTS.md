@@ -2,7 +2,7 @@
 
 ## Trabalhar neste repositório
 
-Inspeciona `git status`, os ficheiros e os testes antes de alterar código. Implementa apenas a tarefa pedida, incrementalmente, preservando alterações locais. O [README](README.md) é a fonte dos comandos atuais; [PHASE4_DELIVERY.md](PHASE4_DELIVERY.md) regista a validação da entrega. Relatórios anteriores em `backend/tests/*.md` e `mobile/tests/MOBILE_CODEX.md` são históricos, não instruções de arranque.
+Inspeciona `git status`, os ficheiros e os testes antes de alterar código. Implementa apenas a tarefa pedida, incrementalmente, preservando alterações locais. O [README](README.md) é a fonte dos comandos atuais; [PHASE4_DELIVERY.md](PHASE4_DELIVERY.md) regista a validação da entrega. Relatórios anteriores em `backend/docs/history/*.md` e `mobile/tests/MOBILE_CODEX.md` são históricos, não instruções de arranque.
 
 ## Arquitetura atual
 
