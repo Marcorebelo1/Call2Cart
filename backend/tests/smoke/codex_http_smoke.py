@@ -25,9 +25,9 @@ def main(cli: str | None, cancel_only: bool = False):
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime("codex-http-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     results = []
-    with patch("api.routes.agent.LOG_ROOT", output / "sessions"), local_server(app) as base:
+    with patch("sessions.run.LOG_ROOT", output / "sessions"), local_server(app) as base:
         def request(path="", body=None):
-            req = Request(base + "/agent/codex/sessions" + path,
+            req = Request(base + "/agent/sessions" + path,
                           data=json.dumps(body).encode() if body is not None else None,
                           headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
             start = time.perf_counter()
@@ -62,7 +62,7 @@ def main(cli: str | None, cancel_only: bool = False):
                         result["observed"].append(operation)
                         print(result["label"], operation["status"], operation["description"], flush=True)
                 assert len({op["id"] for op in body["operations"]}) == len(body["operations"])
-                metrics_file = app.state.codex_jobs[body["id"]].log.directory / "playwright" / "metrics.jsonl"
+                metrics_file = app.state.agent_jobs[body["id"]].log.directory / "playwright" / "metrics.jsonl"
                 proxy_running = False
                 if cancel and metrics_file.exists():
                     lines = metrics_file.read_text(encoding="utf-8").splitlines()
@@ -79,14 +79,14 @@ def main(cli: str | None, cancel_only: bool = False):
                     acted = True
                 if crash and not acted:
                     # Kill only the app-server started by this test's HTTP session.
-                    job = app.state.codex_jobs[result["id"]]
-                    if job.client and job.client.process:
-                        os.kill(job.client.process.pid, signal.SIGTERM)
+                    job = app.state.agent_jobs[result["id"]]
+                    if job.agent and job.agent.app.process:
+                        os.kill(job.agent.app.process.pid, signal.SIGTERM)
                         acted = True
                 if body["status"] not in {"running", "cancelling"}:
                     result["status"] = body["status"]
                     result["answer"] = (body.get("session") or {}).get("description")
-                    diagnostic = app.state.codex_jobs[body["id"]].log.detail / "sessao.json"
+                    diagnostic = app.state.agent_jobs[body["id"]].log.detail / "sessao.json"
                     # Terminal state and diagnostics are written on the same event-loop tick.
                     result["metrics"] = json.loads(diagnostic.read_text(encoding="utf-8"))
                     assert result["metrics"]["resources_closed"]

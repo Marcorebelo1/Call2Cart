@@ -24,6 +24,8 @@ def approval_server() -> FastMCP:
         quantity omitida remove a linha, ou indica unidades a retirar. clear esvazia
         o carrinho. total_price é o preço total da quantidade proposta; unit_price
         é o preço por unidade de medida indicada em unit. Preços, embalagem, URL e substituição são opcionais.
+        Preços são números com ponto decimal (6.99), sem símbolo de moeda; a moeda vai em currency (EUR).
+        product_url é o URL absoluto observado (https://...), nunca um caminho relativo.
         Aguarda até cinco minutos. Só approved autoriza esta proposta exata uma vez;
         rejected/expired não autorizam execução. Continua outros artigos após rejeição.
         cancelled termina a tarefa. A sessão é associada pelo serviço, não pelo modelo.

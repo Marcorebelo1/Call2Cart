@@ -8,9 +8,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from agents.codex.config import Settings
+from agents.settings import Settings
 from agents.results import ObservedLinks, ShoppingResult, decode_result, public_product_url, result_lists
-from api.routes.agent import Job, run_job
+from sessions.run import Job, run_job
+from agents.codex.events import CodexEvents
 from approvals import Approval, CartProposal
 from tests.unit.test_codex_api import FakeAdapter
 
@@ -110,15 +111,16 @@ class ShoppingResultTests(unittest.TestCase):
 class ShoppingResultIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_api_summary_contains_links_and_confirmed_change_not_raw_json(self):
         job = Job("Adiciona leite.")
+        job.codex = CodexEvents(job)
         clock = [0]
         job.report.elapsed_ms = lambda: clock[0]
 
         def tool(identity, name, start, end, text=""):
             item = {"id": identity, "type": "mcpToolCall", "server": "call2cart", "tool": name}
             clock[0] = start
-            job.event("item/started", {"item": {**item, "status": "inProgress"}})
+            job.codex("item/started", {"item": {**item, "status": "inProgress"}})
             clock[0] = end
-            job.event("item/completed", {"item": {**item, "status": "completed", "result": {"content": [{"type": "text", "text": text}]}}})
+            job.codex("item/completed", {"item": {**item, "status": "completed", "result": {"content": [{"type": "text", "text": text}]}}})
 
         class Adapter(FakeAdapter):
             async def execute(self, text):
@@ -137,7 +139,7 @@ class ShoppingResultIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         lock = asyncio.Lock()
         await lock.acquire()
-        with tempfile.TemporaryDirectory() as root, patch("api.routes.agent.AppServer", Adapter), patch("api.routes.agent.LOG_ROOT", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch("agents.codex.agent.AppServer", Adapter), patch("sessions.run.LOG_ROOT", Path(root)):
             await run_job(job, lock, Settings())
         self.assertEqual(job.result.description, "Resultado observado.")
         self.assertEqual(job.result.products[0].url, URL)

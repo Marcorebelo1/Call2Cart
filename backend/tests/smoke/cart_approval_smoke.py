@@ -58,14 +58,14 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime("cart-approval-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     records = []
-    with patch("api.routes.agent.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-cart-test-") as temporary, local_shop() as shop, local_server(app) as base:
+    with patch("sessions.run.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-cart-test-") as temporary, local_shop() as shop, local_server(app) as base:
         url, cart, mutations = shop.url, shop.state.cart, shop.state.mutations
         records.append({"label": "independent_mcp", **asyncio.run(independent_mcp(cli, output, Path(temporary) / "independent-profile", url))})
         profile = Path(temporary) / "profile"
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(profile)
 
         def request(path="", body=None):
-            req = Request(base + "/agent/codex/sessions" + path, headers={
+            req = Request(base + "/agent/sessions" + path, headers={
                 "Authorization": "Bearer " + token, "Content-Type": "application/json"},
                 data=json.dumps(body).encode() if body is not None else None)
             try:
@@ -118,7 +118,7 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
                         record.update(status=body["status"], final_approvals=body["approvals"], cart=dict(cart),
                                       mutations=mutations[before:], profile_preserved=profile.is_dir(),
                                       answer=(body.get("session") or {}).get("description"), summary=body.get("session"))
-                        log = app.state.codex_jobs[body["id"]].log
+                        log = app.state.agent_jobs[body["id"]].log
                         record["metrics"] = json.loads((log.detail / "sessao.json").read_text(encoding="utf-8"))
                         timeline = (log.directory / "resumo.md").read_text(encoding="utf-8")
                         assert "## Passos" in timeline and "## Resultado" in timeline
@@ -127,7 +127,7 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
                         for approval in body["approvals"]:
                             assert f"Aprovação {labels[approval['status']]}" in timeline
                         steps = [json.loads(line) for line in (log.detail / "passos.jsonl").read_text(encoding="utf-8").splitlines()]
-                        assert sum(step["type"] == "tool" for step in steps) == record["metrics"]["mcp_calls"]
+                        assert sum(step["type"] == "tool" for step in steps) == record["metrics"]["mcp_completed"]
                         record["session_log"] = str(log.directory)
                         record["timeline_checked"] = True
                         assert record["metrics"]["resources_closed"]

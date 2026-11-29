@@ -10,8 +10,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from agents.codex.app_server import AppServer
-from agents.codex.config import CodexError, Settings
-from api.routes.agent import Job, run_job
+from agents.codex.config import CodexError
+from agents.settings import Settings
+from sessions.run import Job, run_job
+from tests.support.codex_launch import fake_app_server
 
 
 FIXTURE = Path(__file__).parents[1] / "support" / "fake_codex.py"
@@ -35,11 +37,10 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
 
     async def run_fixture(self, scenario="normal", cancel=False, settings=None):
         job = Job("Pedido de teste")
-        client = AppServer(settings or self.settings, Path(self.temp.name), job.event,
-                           command=[sys.executable, str(FIXTURE), scenario])
+        created = []
         lock = asyncio.Lock()
         await lock.acquire()
-        with patch("api.routes.agent.AppServer", return_value=client), patch("api.routes.agent.LOG_ROOT", Path(self.temp.name)):
+        with patch("agents.codex.agent.AppServer", fake_app_server(scenario, created)), patch("sessions.run.LOG_ROOT", Path(self.temp.name)):
             task = asyncio.create_task(run_job(job, lock, settings or self.settings))
             if cancel:
                 await self.wait_for(lambda: any(op.tool for op in job.operations.values()))
@@ -48,6 +49,7 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(job.result)
                 self.assertTrue(lock.locked())
             await task
+        client = created[0]
         self.assertFalse(lock.locked())
         self.assertTrue(client.closed)
         self.assertIsNotNone(client.process.returncode)
@@ -97,13 +99,13 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
     async def test_cancel_during_handshake(self):
         job = Job("test")
         job.cancel.set()
-        client = self.client("handshake_hang", job.event)
+        created = []
         lock = asyncio.Lock()
         await lock.acquire()
-        with patch("api.routes.agent.AppServer", return_value=client), patch("api.routes.agent.LOG_ROOT", Path(self.temp.name)):
+        with patch("agents.codex.agent.AppServer", fake_app_server("handshake_hang", created)), patch("sessions.run.LOG_ROOT", Path(self.temp.name)):
             await run_job(job, lock, self.settings)
         self.assertEqual(job.status, "cancelled")
-        self.assertTrue(client.closed)
+        self.assertTrue(created[0].closed)
 
     async def test_timeout_is_an_error_not_user_cancellation(self):
         settings = Settings(startup_timeout=2, rpc_timeout=2, task_timeout=0.3,

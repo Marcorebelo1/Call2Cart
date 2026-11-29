@@ -19,7 +19,7 @@ class FakeAdapter:
     release = False
     fail = False
 
-    def __init__(self, settings, output, callback):
+    def __init__(self, settings, output, callback, command=None):
         self.callback = callback
         self.closed = False
         self.metrics = {}
@@ -56,7 +56,7 @@ class CodexApiTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.token = "fixture-api-token"
         for context in [patch.dict(os.environ, {"CALL2CART_API_TOKEN": self.token}),
-                        patch("api.routes.agent.AppServer", FakeAdapter), patch("api.routes.agent.LOG_ROOT", Path(self.temp.name))]:
+                        patch("agents.codex.agent.AppServer", FakeAdapter), patch("sessions.run.LOG_ROOT", Path(self.temp.name))]:
             context.start()
             self.addCleanup(context.stop)
         FakeAdapter.instances, FakeAdapter.release, FakeAdapter.fail = [], False, False
@@ -64,7 +64,7 @@ class CodexApiTests(unittest.TestCase):
         self.base = self.server.__enter__()
         self.addCleanup(self.server.__exit__, None, None, None)
 
-    def request(self, path="/agent/codex/sessions", body=None, token=True):
+    def request(self, path="/agent/sessions", body=None, token=True):
         headers = {"Content-Type": "application/json"}
         if token:
             headers["Authorization"] = "Bearer " + self.token
@@ -79,11 +79,18 @@ class CodexApiTests(unittest.TestCase):
         import time
         deadline = time.monotonic() + 4
         while time.monotonic() < deadline:
-            _, body = self.request(f"/agent/codex/sessions/{session_id}")
+            _, body = self.request(f"/agent/sessions/{session_id}")
             if body["status"] not in {"running", "cancelling"}:
                 return body
             time.sleep(0.02)
         self.fail("Session did not become terminal")
+
+    def test_models_come_from_models_toml_in_order(self):
+        status, models = self.request("/agent/models")
+        self.assertEqual(status, 200)
+        self.assertEqual(models[0], {"id": "codex", "label": "Codex", "kind": "codex"})
+        self.assertTrue(any(model["kind"] == "ollama" for model in models))
+        self.assertEqual(self.request("/agent/models", token=False)[0], 401)
 
     def test_auth_validation_and_unknown_sessions(self):
         self.assertEqual(self.request("/health", token=False), (200, {"status": "ok"}))
@@ -92,20 +99,20 @@ class CodexApiTests(unittest.TestCase):
             self.assertEqual(self.request(body={"text": "teste"})[0], 503)
         with patch.dict(os.environ, {"CALL2CART_API_TOKEN": "another-fixture-token"}):
             self.assertEqual(self.request(body={"text": "teste"})[0], 401)
-        for removed in ["/agent/query", "/agent/sessions"]:
+        for removed in ["/agent/query", "/agent/codex/sessions"]:
             self.assertEqual(self.request(removed, body={"text": "teste"})[0], 404)
-        for body in [{}, {"text": " "}, {"text": "a", "mode": "cart"}, {"text": "x" * 2001}]:
+        for body in [{}, {"text": " "}, {"text": "a", "mode": "cart"}, {"text": "x" * 2001}, {"text": "a", "model": "ollama:missing"}]:
             self.assertEqual(self.request(body=body)[0], 422)
-        self.assertEqual(self.request("/agent/codex/sessions/missing")[0], 404)
+        self.assertEqual(self.request("/agent/sessions/missing")[0], 404)
 
     def test_poll_progress_and_complete_only_after_cleanup(self):
         status, initial = self.request(body={"text": "Procura um produto."})
         self.assertEqual(status, 202)
-        self.assertEqual(initial["status"], "running")
-        log = app.state.codex_jobs[initial["id"]].log.directory
+        self.assertEqual((initial["status"], initial["model"], initial["run_id"][:6]), ("running", "codex", "codex-"))
+        log = app.state.agent_jobs[initial["id"]].log.directory
         self.assertIn("- Pedido: Procura um produto.", (log / "resumo.md").read_text(encoding="utf-8"))
         self.assertFalse((log / "detalhe" / "sessao.json").exists())
-        _, running = self.request(f"/agent/codex/sessions/{initial['id']}")
+        _, running = self.request(f"/agent/sessions/{initial['id']}")
         self.assertIsNone(running["session"])
         self.assertTrue(any(op["status"] == "running" for op in running["operations"]))
         FakeAdapter.release = True
@@ -117,7 +124,7 @@ class CodexApiTests(unittest.TestCase):
     def test_concurrency_cancel_and_new_session(self):
         _, first = self.request(body={"text": "primeiro"})
         self.assertEqual(self.request(body={"text": "segundo"})[0], 409)
-        status, cancelling = self.request(f"/agent/codex/sessions/{first['id']}/cancel", body={})
+        status, cancelling = self.request(f"/agent/sessions/{first['id']}/cancel", body={})
         self.assertEqual(cancelling["status"], "cancelling")
         self.assertEqual(self.poll(first["id"])["status"], "cancelled")
         self.assertTrue(FakeAdapter.instances[0].closed)

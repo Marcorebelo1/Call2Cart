@@ -11,7 +11,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 rem Check only public API metadata, never credentials or session contents.
-".venv\Scripts\python.exe" -c "import json, urllib.request; schema=json.load(urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=2)); assert schema.get('info', {}).get('title') == 'Call2Cart' and '/agent/codex/sessions' in schema.get('paths', {})" >nul 2>&1
+".venv\Scripts\python.exe" -c "import json, urllib.request; schema=json.load(urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=2)); assert schema.get('info', {}).get('title') == 'Call2Cart' and '/agent/sessions' in schema.get('paths', {})" >nul 2>&1
 if not errorlevel 1 (
   echo O backend Call2Cart ja esta ativo na porta 8000.
   echo Nao foi iniciada uma segunda instancia. Podes usar a app.

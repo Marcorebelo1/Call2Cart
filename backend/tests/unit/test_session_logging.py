@@ -11,8 +11,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from agents.codex.config import Settings
-from api.routes.agent import Job, run_job
+from agents.settings import Settings
+from sessions.run import Job, run_job
+from agents.codex.events import CodexEvents
 from approvals import CartProposal
 from mcp_server.middleware.tool_metrics import Metrics
 from sessions.redaction import Redactor
@@ -29,13 +30,14 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        context = patch("api.routes.agent.LOG_ROOT", self.root)
+        context = patch("sessions.run.LOG_ROOT", self.root)
         context.start()
         self.addCleanup(context.stop)
 
     def job(self, text="Procura leite."):
         job = Job(text)
         job.start_logging()
+        job.codex = CodexEvents(job)
         return job
 
     def summary(self, job):
@@ -48,14 +50,14 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
     def tool(self, job, name, arguments, *, identity="a", failed=False, result="Page URL: https://shop.example/"):
         item = {"id": identity, "type": "mcpToolCall", "server": "call2cart", "tool": name,
                 "arguments": arguments, "status": "inProgress"}
-        job.event("item/started", {"item": item})
-        job.event("item/started", {"item": item})
+        job.codex("item/started", {"item": item})
+        job.codex("item/started", {"item": item})
         self.assertIn("—", self.summary(job))  # Available before completion.
         end = {**item, "status": "failed" if failed else "completed", "durationMs": 125,
                "result": {"content": [{"type": "text", "text": result}]},
                "error": {"message": "timeout while waiting"} if failed else None}
-        job.event("item/completed", {"item": end})
-        job.event("item/completed", {"item": end})
+        job.codex("item/completed", {"item": end})
+        job.codex("item/completed", {"item": end})
 
     def test_local_folders_full_identity_and_collision(self):
         start = datetime(2026, 11, 16, 22, 45, 31, tzinfo=timezone.utc)
@@ -79,7 +81,7 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
         self.tool(job, "browser_type", {"element": "Password", "target": "e5", "text": "FORM_TEXT"}, identity="c")
         self.tool(job, "browser_snapshot", {}, identity="d", result="- button \"Adicionar\" [ref=e7]\n" * 200)
         self.tool(job, "browser_find", {"text": "arroz"}, identity="e", failed=True)
-        job.event("item/completed", {"item": {"id": "thought", "type": "reasoning", "summary": ["Vou pesquisar arroz."]}})
+        job.codex("item/completed", {"item": {"id": "thought", "type": "reasoning", "summary": ["Vou pesquisar arroz."]}})
         summary = self.summary(job)
         for visible in ["A abrir shop.example", "A pesquisar por «leite meio-gordo»", "A escrever num campo da página",
                         "A ler a página", "Falhou: A procurar «arroz» na página (timeout)"]:
@@ -147,7 +149,7 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
                         await asyncio.sleep(1)
                     self.callback("item/completed", {"item": {"id": "answer", "type": "agentMessage", "phase": "final_answer", "text": "Resultado público."}})
                     return "completed"
-            with patch("api.routes.agent.AppServer", Adapter):
+            with patch("agents.codex.agent.AppServer", Adapter):
                 if mode == "directory_failure":
                     with patch.object(Path, "mkdir", side_effect=PermissionError("PRIVATE_PATH")), self.assertLogs("call2cart.logs", "WARNING") as logs:
                         await run_job(job, lock, Settings())
@@ -166,7 +168,7 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
                         diagnostic = json.loads((job.log.detail / "sessao.json").read_text(encoding="utf-8"))
                         self.assertTrue(diagnostic["resources_closed"])
             self.assertFalse(lock.locked())
-            self.assertTrue(job.client.closed)
+            self.assertTrue(job.agent.closed)
             self.assertEqual(job.status, "error" if mode == "error" else "cancelled" if mode == "cancel" else "completed")
 
     async def test_mcp_metric_failure_keeps_stdio_and_tool_behavior(self):
@@ -185,7 +187,7 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
 
     def test_unexpected_exit_leaves_incremental_trace_without_inventing_terminal(self):
         job = self.job()
-        job.event("integration/processStarted", {})
+        job.codex("integration/processStarted", {})
         self.assertEqual(self.steps(job)[0], {**self.steps(job)[0], "type": "stage", "text": "Processo Codex iniciado"})
         self.assertNotIn("## Resultado", self.summary(job))
         self.assertFalse((job.log.detail / "sessao.json").exists())

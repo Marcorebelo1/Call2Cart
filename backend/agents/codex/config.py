@@ -1,15 +1,14 @@
 """Isolated Codex app-server configuration: one MCP server, no shell, no plugins."""
 
-import os
-import sys
-from dataclasses import dataclass
 from pathlib import Path
 
+from agents.base import AgentError
+from agents.settings import Settings
 from approvals import APPROVAL_TRANSPORT_SECONDS
-from mcp_server.browser.profile import BROWSING_TOOLS, profile_directory
+from mcp_server.browser.profile import BROWSING_TOOLS
+from mcp_server.launch import BACKEND, server_command
 
 
-BACKEND = Path(__file__).resolve().parents[2]
 # True: mostra o browser durante a navegação.
 # False: executa em modo headless.
 BROWSER_HEADED = True
@@ -26,60 +25,20 @@ ISOLATION_CONFIG = {
 PUBLIC_TOOLS = sorted(BROWSING_TOOLS | {"cart_request_approval"})
 
 
-class CodexError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
-
-
-@dataclass(frozen=True)
-class Settings:
-    startup_timeout: float = 90
-    rpc_timeout: float = 90
-    task_timeout: float = 900
-    cancel_timeout: float = 15
-    cleanup_timeout: float = 15
-    playwright_cli: str | None = None
-    browser_mode: str = "isolated"
-    browser_profile_dir: str | None = None
-
-    @classmethod
-    def from_env(cls):
-        values = {}
-        for key in ("startup_timeout", "rpc_timeout", "task_timeout", "cancel_timeout", "cleanup_timeout"):
-            value = float(os.environ.get(f"CALL2CART_CODEX_{key.upper()}", getattr(cls, key)))
-            if not 0 < value < float("inf"):
-                raise ValueError(f"Invalid Codex timeout: {key}")
-            values[key] = value
-        values["playwright_cli"] = os.environ.get("CALL2CART_PLAYWRIGHT_CLI") or None
-        values["browser_mode"] = os.environ.get("CALL2CART_CODEX_BROWSER_MODE", "isolated")
-        if values["browser_mode"] not in {"isolated", "persistent"}:
-            raise ValueError("Invalid Codex browser mode")
-        values["browser_profile_dir"] = os.environ.get("CALL2CART_CODEX_BROWSER_PROFILE_DIR") or None
-        if values["browser_mode"] == "persistent":
-            profile_directory(values["browser_profile_dir"])
-        return cls(**values)
+class CodexError(AgentError):
+    pass
 
 
 def restricted_config(output: Path, settings: Settings, inherited_servers: dict, inherited_plugins: dict | None = None,
                       browser_output: Path | None = None, approval_env: dict | None = None) -> dict:
-    args = ["-m", "mcp_server.server", "--output-dir", str(output / "playwright"),
-            "--navigation-timeout", str(settings.rpc_timeout)]
-    if BROWSER_HEADED:
-        args.append("--headed")
-    if settings.browser_mode == "persistent":
-        args += ["--browser-mode", "persistent", "--profile-dir", str(profile_directory(settings.browser_profile_dir))]
-    if browser_output:
-        args += ["--browser-output-dir", str(browser_output)]
-    if settings.playwright_cli:
-        cli = Path(settings.playwright_cli).resolve()
-        if not cli.is_file():
-            raise CodexError("configuration", "O Playwright MCP configurado não foi encontrado.")
-        args += ["--playwright-cli", str(cli)]
+    try:
+        command, *args = server_command(settings.browser(headed=BROWSER_HEADED), output / "playwright", browser_output)
+    except FileNotFoundError:
+        raise CodexError("configuration", "O Playwright MCP configurado não foi encontrado.") from None
     config = {f"mcp_servers.{name}.enabled": False for name in inherited_servers}
     config.update({f"plugins.{name}.enabled": False for name in (inherited_plugins or {}) if name != "_default"})
     config.update({
-        "mcp_servers.call2cart": {"command": sys.executable, "args": args, "cwd": str(BACKEND),
+        "mcp_servers.call2cart": {"command": command, "args": args, "cwd": str(BACKEND),
                                  "startup_timeout_sec": settings.startup_timeout, "tool_timeout_sec": max(settings.rpc_timeout, APPROVAL_TRANSPORT_SECONDS),
                                  "enabled_tools": PUBLIC_TOOLS, "disabled_tools": sorted(EXCLUDED), "required": True},
         **ISOLATION_CONFIG,

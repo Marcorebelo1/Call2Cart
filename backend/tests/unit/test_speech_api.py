@@ -35,7 +35,7 @@ class SpeechApiTests(unittest.TestCase):
         mock = patch("api.routes.speech.transcribe", self.transcriber)
         mock.start()
         self.addCleanup(mock.stop)
-        self.agent = patch("api.routes.agent.AppServer")
+        self.agent = patch("agents.codex.agent.AppServer")
         self.agent_mock = self.agent.start()
         self.addCleanup(self.agent.stop)
 

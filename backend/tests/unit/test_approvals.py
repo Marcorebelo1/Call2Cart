@@ -13,10 +13,12 @@ import httpx
 from pydantic import ValidationError
 
 from approvals import APPROVAL_SECONDS, ApprovalBroker, ApprovalConflict, CartProposal
-from api.routes.agent import Job, run_job
+from sessions.run import Job, run_job
+from tests.support.codex_launch import fake_app_server
 from api.main import app, lifespan
 from agents.codex.app_server import AppServer
-from agents.codex.config import Settings, restricted_config
+from agents.codex.config import restricted_config
+from agents.settings import Settings
 
 
 PROPOSAL = {"shop": "Loja de teste", "operation": "add", "product_name": "Leite Demo A", "quantity": 1}
@@ -129,7 +131,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
                 return "completed"
         lock = asyncio.Lock()
         await lock.acquire()
-        with tempfile.TemporaryDirectory() as root, patch("api.routes.agent.AppServer", Adapter), patch("api.routes.agent.LOG_ROOT", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch("agents.codex.agent.AppServer", Adapter), patch("sessions.run.LOG_ROOT", Path(root)):
             work = asyncio.create_task(run_job(job, lock, Settings(task_timeout=.05)))
             while job.approvals.pending is None:
                 await asyncio.sleep(.001)
@@ -165,7 +167,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
                 return "completed"
         lock = asyncio.Lock()
         await lock.acquire()
-        with tempfile.TemporaryDirectory() as root, patch("api.routes.agent.AppServer", Adapter), patch("api.routes.agent.LOG_ROOT", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch("agents.codex.agent.AppServer", Adapter), patch("sessions.run.LOG_ROOT", Path(root)):
             await run_job(job, lock, Settings())
         self.assertEqual(job.status, "cancelled")
         self.assertFalse(lock.locked())
@@ -176,9 +178,7 @@ class ApprovalTests(unittest.IsolatedAsyncioTestCase):
         lock = asyncio.Lock()
         await lock.acquire()
         with tempfile.TemporaryDirectory() as root:
-            client = AppServer(Settings(), Path(root), job.event,
-                               command=[sys.executable, str(Path(__file__).parents[1] / "support" / "fake_codex.py"), "turn_error"])
-            with patch("api.routes.agent.AppServer", return_value=client), patch("api.routes.agent.LOG_ROOT", Path(root)):
+            with patch("agents.codex.agent.AppServer", fake_app_server("turn_error", [])), patch("sessions.run.LOG_ROOT", Path(root)):
                 await run_job(job, lock, Settings())
         self.assertEqual(job.status, "error")
         self.assertEqual(job.metrics["turn_error_kind"], "other")
@@ -193,7 +193,7 @@ class ApprovalHttpTests(unittest.IsolatedAsyncioTestCase):
         self.life = lifespan(app)
         await self.life.__aenter__()
         self.job = Job("fixture")
-        app.state.codex_jobs[self.job.id] = self.job
+        app.state.agent_jobs[self.job.id] = self.job
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=("127.0.0.1", 4000)), base_url="http://local")
         self.internal = f"/_internal/cart/{self.job.id}/request"
         self.private_headers = {"Authorization": "Bearer " + self.job.approval_secret}
@@ -212,11 +212,11 @@ class ApprovalHttpTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_pending_query_and_authenticated_decision_no_secret_leak(self):
         task, identity = await self.wait_request()
-        response = await self.client.get(f"/agent/codex/sessions/{self.job.id}", headers=self.public_headers)
+        response = await self.client.get(f"/agent/sessions/{self.job.id}", headers=self.public_headers)
         self.assertEqual(response.json()["status"], "waiting_approval")
         self.assertEqual(response.json()["pending_approval"]["id"], identity)
         self.assertNotIn(self.job.approval_secret, response.text)
-        path = f"/agent/codex/sessions/{self.job.id}/approvals/{identity}/decision"
+        path = f"/agent/sessions/{self.job.id}/approvals/{identity}/decision"
         self.assertEqual((await self.client.post(path, json={"approved": True})).status_code, 401)
         self.assertEqual((await self.client.post(path, headers=self.public_headers, json={"approved": "true"})).status_code, 422)
         self.assertEqual((await self.client.post(path, headers=self.public_headers, json={"approved": True})).status_code, 200)
@@ -226,10 +226,10 @@ class ApprovalHttpTests(unittest.IsolatedAsyncioTestCase):
     async def test_other_session_and_unknown_proposal_cannot_be_decided(self):
         task, identity = await self.wait_request()
         other = Job("other")
-        app.state.codex_jobs[other.id] = other
-        path = f"/agent/codex/sessions/{other.id}/approvals/{identity}/decision"
+        app.state.agent_jobs[other.id] = other
+        path = f"/agent/sessions/{other.id}/approvals/{identity}/decision"
         self.assertEqual((await self.client.post(path, headers=self.public_headers, json={"approved": True})).status_code, 409)
-        path = f"/agent/codex/sessions/{self.job.id}/approvals/missing/decision"
+        path = f"/agent/sessions/{self.job.id}/approvals/missing/decision"
         self.assertEqual((await self.client.post(path, headers=self.public_headers, json={"approved": True})).status_code, 409)
         self.job.approvals.cancel()
         await task
@@ -240,7 +240,7 @@ class ApprovalHttpTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.post(self.internal, headers={"Authorization": self.job.approval_secret}, json=PROPOSAL)).status_code, 404)
         self.assertEqual((await self.client.post(self.internal, headers={**self.private_headers, "X-Forwarded-For": "127.0.0.1"}, json=PROPOSAL)).status_code, 404)
         other = Job("other")
-        app.state.codex_jobs[other.id] = other
+        app.state.agent_jobs[other.id] = other
         self.assertEqual((await self.client.post(f"/_internal/cart/{other.id}/request", headers=self.private_headers, json=PROPOSAL)).status_code, 404)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=("198.51.100.1", 1)), base_url="http://local") as remote:
             self.assertEqual((await remote.post(self.internal, headers=self.private_headers, json=PROPOSAL)).status_code, 404)
@@ -248,15 +248,15 @@ class ApprovalHttpTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_cancel_resolves_http_wait_and_rejects_late_decision(self):
         task, identity = await self.wait_request()
-        response = await self.client.post(f"/agent/codex/sessions/{self.job.id}/cancel", headers=self.public_headers)
+        response = await self.client.post(f"/agent/sessions/{self.job.id}/cancel", headers=self.public_headers)
         self.assertEqual(response.json()["status"], "cancelling")
         self.assertEqual((await asyncio.wait_for(task, .1)).json()["decision"], "cancelled")
-        path = f"/agent/codex/sessions/{self.job.id}/approvals/{identity}/decision"
+        path = f"/agent/sessions/{self.job.id}/approvals/{identity}/decision"
         self.assertEqual((await self.client.post(path, headers=self.public_headers, json={"approved": True})).status_code, 409)
 
     async def test_expired_http_decision_is_rejected(self):
         task, identity = await self.wait_request()
         self.job.approvals.clock = lambda: self.job.approvals.deadline
-        path = f"/agent/codex/sessions/{self.job.id}/approvals/{identity}/decision"
+        path = f"/agent/sessions/{self.job.id}/approvals/{identity}/decision"
         self.assertEqual((await self.client.post(path, headers=self.public_headers, json={"approved": True})).status_code, 409)
         self.assertEqual((await task).json()["decision"], "expired")

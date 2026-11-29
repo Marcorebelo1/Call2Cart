@@ -137,13 +137,13 @@ def main(cli: str):
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime("browser-profile-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     records = []
-    with patch("api.routes.agent.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-profile-test-") as temporary, fixture_page() as fixture, local_server(app) as base:
+    with patch("sessions.run.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-profile-test-") as temporary, fixture_page() as fixture, local_server(app) as base:
         profile = Path(temporary) / "profile"
         url, observations, entered, release = fixture
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(profile)
 
         def request(path="", body=None):
-            req = Request(base + "/agent/codex/sessions" + path, headers={
+            req = Request(base + "/agent/sessions" + path, headers={
                 "Authorization": "Bearer " + token, "Content-Type": "application/json"},
                 data=json.dumps(body).encode() if body is not None else None)
             try:
@@ -169,7 +169,7 @@ def main(cli: str):
                     cancelled = True
                     release.set()
                 if body["status"] not in {"running", "cancelling"}:
-                    diagnostic = json.loads((app.state.codex_jobs[body["id"]].log.detail / "sessao.json").read_text(encoding="utf-8"))
+                    diagnostic = json.loads((app.state.agent_jobs[body["id"]].log.detail / "sessao.json").read_text(encoding="utf-8"))
                     record = {"label": label, "status": body["status"], "observations": observations[before:],
                               "metrics": diagnostic, "profile_exists": profile.is_dir()}
                     if cancelled:

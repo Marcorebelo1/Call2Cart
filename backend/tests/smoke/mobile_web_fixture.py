@@ -27,7 +27,7 @@ def main(cli: str, export: Path):
         raise ValueError("Exporta primeiro o bundle web Expo.")
     os.environ.update(CALL2CART_API_TOKEN="local-fixture-only", CALL2CART_PLAYWRIGHT_CLI=cli,
                       CALL2CART_CODEX_BROWSER_MODE="persistent")
-    with patch("api.routes.agent.LOG_ROOT", Path("tests/artifacts/mobile-web-sessions")), tempfile.TemporaryDirectory(prefix="call2cart-mobile-test-") as temporary, local_shop() as shop, local_server(app) as backend:
+    with patch("sessions.run.LOG_ROOT", Path("tests/artifacts/mobile-web-sessions")), tempfile.TemporaryDirectory(prefix="call2cart-mobile-test-") as temporary, local_shop() as shop, local_server(app) as backend:
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(Path(temporary) / "profile")
         shop_url, cart, mutations = shop.url, shop.state.cart, shop.state.mutations
         stopped = threading.Event()
@@ -63,7 +63,7 @@ def main(cli: str, export: Path):
                     self.send_header("Content-Type", "application/json")
                     self.end_headers()
                     self.wfile.write(data)
-                elif path.startswith("/agent/codex/sessions") or path == "/health":
+                elif path.startswith("/agent/") or path == "/health":
                     self.proxy()
                 else:
                     if path != "/" and (export / (path.lstrip("/") + ".html")).is_file():
@@ -75,7 +75,7 @@ def main(cli: str, export: Path):
                     self.send_response(204)
                     self.end_headers()
                     stopped.set()
-                elif self.path.startswith("/agent/codex/sessions"):
+                elif self.path.startswith("/agent/"):
                     self.proxy()
                 else:
                     self.send_error(404)

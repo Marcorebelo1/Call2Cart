@@ -10,7 +10,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from agents.codex.app_server import AppServer
-from agents.codex.config import CodexError, Settings, restricted_config
+from agents.codex.config import CodexError, restricted_config
+from agents.settings import Settings
 from mcp_server.browser.profile import ProfileBusy, ProfileLease, browser_arguments, profile_directory
 from mcp_server.server import Metrics
 
@@ -96,7 +97,7 @@ class PersistentProtocolTests(unittest.IsolatedAsyncioTestCase):
                 settings = Settings(browser_mode="persistent", browser_profile_dir=str(directory))
                 client = AppServer(settings, Path(root) / "output", lambda *a: None)
                 try:
-                    with self.assertRaises(CodexError) as caught:
+                    with self.assertRaises(CodexError) as caught, patch("agents.codex.app_server.shutil.which", return_value="codex"):
                         await client.execute("fixture")
                     self.assertEqual(caught.exception.code, "profile_busy")
                     self.assertIsNone(client.process)

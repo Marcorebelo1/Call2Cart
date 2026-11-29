@@ -40,22 +40,21 @@ class ObservedLinks:
 
     def collect(self, result: dict):
         for part in result.get("content", []):
-            if not isinstance(part, dict) or part.get("type") != "text":
-                continue
-            text = part.get("text", "")
-            if not isinstance(text, str):
-                continue
-            # Generic Playwright output metadata, not a shop/DOM classifier.
-            page = re.search(r"Page URL:\s*(https?://\S+)", text)
-            if page:
-                self.page_url = public_product_url(page.group(1))
-            candidates = re.findall(r"https?://[^\s<>\"'`]+", text)
-            candidates += [urljoin(self.page_url, match.strip("\"'"))
-                           for match in re.findall(r"/url:\s*([^\s]+)", text) if self.page_url]
-            for value in candidates[:512]:
-                url = public_product_url(value.rstrip(")],;"))
-                if url and len(self.urls) < 2048:
-                    self.urls.add(url)
+            if isinstance(part, dict) and part.get("type") == "text" and isinstance(part.get("text"), str):
+                self.collect_text(part["text"])
+
+    def collect_text(self, text: str):
+        # Generic Playwright output metadata, not a shop/DOM classifier.
+        page = re.search(r"Page URL:\s*(https?://\S+)", text)
+        if page:
+            self.page_url = public_product_url(page.group(1))
+        candidates = re.findall(r"https?://[^\s<>\"'`]+", text)
+        candidates += [urljoin(self.page_url, match.strip("\"'"))
+                       for match in re.findall(r"/url:\s*([^\s]+)", text) if self.page_url]
+        for value in candidates[:512]:
+            url = public_product_url(value.rstrip(")],;"))
+            if url and len(self.urls) < 2048:
+                self.urls.add(url)
 
     def known(self, value: str | None) -> str | None:
         return value if public_product_url(value) and value in self.urls else None

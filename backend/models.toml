@@ -1,0 +1,47 @@
+# Modelos que a app mostra nas Definições, por esta ordem. O primeiro é o predefinido.
+#
+# kind = "codex"  → harness externo: o Codex app-server corre o loop (conta ChatGPT do PC).
+# kind = "ollama" → agente local: o nosso loop (backend/agents/local) sobre um modelo do Ollama.
+#
+# Opções do agente local (todas opcionais):
+#   context_tokens  janela de contexto pedida ao Ollama (num_ctx); mais tokens gastam mais VRAM
+#   think           raciocínio: true/false, ou "low"/"medium"/"high" nos modelos que o suportam
+#   temperature     omitir para usar o valor recomendado pelo modelo
+#   max_tool_calls  limite de chamadas a ferramentas por tarefa
+
+[[models]]
+id = "codex"
+label = "Codex"
+kind = "codex"
+
+[[models]]
+id = "ollama:qwen3:8b"
+label = "Qwen3 8B"
+kind = "ollama"
+model = "qwen3:8b"
+context_tokens = 16384
+think = true
+
+[[models]]
+id = "ollama:qwen3.5:9b-q4_K_M"
+label = "Qwen3.5 9B"
+kind = "ollama"
+model = "qwen3.5:9b-q4_K_M"
+context_tokens = 16384
+think = true
+
+[[models]]
+id = "ollama:gemma4:12b"
+label = "Gemma 4 12B"
+kind = "ollama"
+model = "gemma4:12b"
+context_tokens = 16384
+think = true
+
+[[models]]
+id = "ollama:gpt-oss:20b"
+label = "GPT-OSS 20B"
+kind = "ollama"
+model = "gpt-oss:20b"
+context_tokens = 16384
+think = "medium"
