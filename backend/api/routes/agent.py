@@ -13,7 +13,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from sessions.models import Activity, SessionReport, SessionSummary
-from sessions.session_logger import SessionLog, error_signal, proposal_details, safe_id, tool_arguments
+from sessions.activity import approval_text, describe
+from sessions.redaction import error_signal
+from sessions.session_log import SessionLog
 from agents.codex.app_server import AppServer
 from agents.codex.config import CodexError, Settings
 from agents.results import ObservedLinks, decode_result, result_lists
@@ -24,17 +26,8 @@ from approvals import Approval, ApprovalBroker, ApprovalConflict, CartProposal
 router = APIRouter(prefix="/agent/codex/sessions", tags=["Codex"], dependencies=[Depends(authorize)])
 internal_router = APIRouter(prefix="/_internal/cart", include_in_schema=False)
 LOG_ROOT = Path(__file__).resolve().parents[2] / "logs"
-DESCRIPTIONS = {
-    "browser_navigate": ("A abrir uma página.", "Página aberta."),
-    "browser_navigate_back": ("A regressar à página anterior.", "Página anterior aberta."),
-    "browser_snapshot": ("A consultar a página.", "Página consultada."),
-    "browser_find": ("A procurar informação na página.", "Informação consultada."),
-    "browser_type": ("A escrever no campo observado.", "Texto introduzido."),
-    "browser_click": ("A interagir com a página.", "Interação concluída."),
-    "browser_press_key": ("A interagir com um controlo.", "Interação concluída."),
-    "browser_select_option": ("A selecionar uma opção.", "Opção selecionada."),
-    "cart_request_approval": ("A aguardar autorização para uma alteração ao carrinho.", "Decisão de autorização recebida."),
-}
+APPROVAL_LABELS = {"approved": "aprovada; execução ainda por verificar", "rejected": "rejeitada",
+                   "expired": "expirou", "cancelled": "cancelada"}
 
 
 class CodexQuery(BaseModel):
@@ -84,15 +77,12 @@ class Job:
         self.metrics = {"mcp_calls": 0, "mcp_completed": 0, "mcp_failed": 0, "mcp_duration_ms": 0, "tools": []}
         self.log = None
         self.logged_approvals = {}
+        self.tool_arguments = {}
 
     def start_logging(self):
         if self.log is None:
             self.log = SessionLog(LOG_ROOT, self.id, self.report.request, self.report.started_at,
-                                  secrets=(self.approval_secret,))
-
-    def record(self, kind, message, **details):
-        if self.log:
-            self.log.record(kind, message, **details)
+                                  model="codex", secrets=(self.approval_secret,))
 
     def progress(self):
         pending = self.approvals.pending
@@ -118,14 +108,16 @@ class Job:
             if self.logged_approvals.get(entry.id) == entry.status:
                 continue
             self.logged_approvals[entry.id] = entry.status
+            if not self.log:
+                continue
+            proposal = entry.proposal.model_dump(mode="json")
             if entry.status == "pending":
-                details = proposal_details(entry.proposal.model_dump(mode="json"), self.log.redact) if self.log else {}
-                self.record("APPROVAL", "Pedido de autorização", Aprovação=entry.id, **details)
+                self.log.step(f"Aprovação pedida: {approval_text(proposal)}")
+                self.log.event("approval", approval_id=entry.id, status="pending", proposal=proposal)
             else:
-                labels = {"approved": "Operação autorizada; execução ainda por verificar",
-                          "rejected": "Operação rejeitada", "expired": "Proposta expirada", "cancelled": "Proposta cancelada"}
                 elapsed = self.report.elapsed_ms() - self.approval_windows.get(entry.id, {}).get("requested", self.report.elapsed_ms())
-                self.record(entry.status.upper(), labels[entry.status], Aprovação=entry.id, Espera_ms=elapsed)
+                self.log.step(f"Aprovação {APPROVAL_LABELS[entry.status]} ({round(elapsed / 1000)} s)")
+                self.log.event("approval", approval_id=entry.id, status=entry.status, wait_ms=elapsed)
 
     def event(self, method: str, params: dict):
         stages = {"integration/starting": "A iniciar Codex app-server",
@@ -136,12 +128,12 @@ class Job:
                   "integration/interruptRequested": "Interrupção solicitada ao Codex",
                   "integration/closing": "A encerrar os recursos do Codex e MCP",
                   "integration/closed": "Recursos do Codex e MCP encerrados"}
-        if method in stages and (method, "") not in self.seen:
+        if self.log and method in stages and (method, "") not in self.seen:
             self.seen.add((method, ""))
-            self.record("INFO", stages[method])
-        if method == "integration/approvalDenied" and (method, "") not in self.seen:
+            self.log.event("stage", text=stages[method])
+        if self.log and method == "integration/approvalDenied" and (method, "") not in self.seen:
             self.seen.add((method, ""))
-            self.record("ERROR", "Pedido nativo de permissão não suportado; recusado")
+            self.log.step("Erro: pedido de permissão nativo do Codex recusado")
         if params.get("threadId") and method in {"turn/started", "item/started", "item/completed"}:
             self.metrics.setdefault("first_event_ms", self.report.elapsed_ms())
         if method == "integration/ready":
@@ -158,6 +150,8 @@ class Job:
         if (method, identity) in self.seen:
             return
         self.seen.add((method, identity))
+        if self.log and method == "item/completed" and item.get("type") in {"reasoning", "agentMessage"}:
+            self.log.message("codex", item={key: value for key, value in item.items() if key != "id"})
         if item.get("type") == "agentMessage":
             # Only the final answer is public; never relay reasoning/commentary deltas.
             if method == "item/completed" and item.get("phase") == "final_answer":
@@ -171,24 +165,26 @@ class Job:
             return
         self.metrics.setdefault("first_tool_ms", self.report.elapsed_ms())
         tool = item.get("tool", "")
-        if method == "item/started":
-            details = tool_arguments(tool, item.get("arguments"), self.log.redact) if self.log else {}
-            self.record("TOOL", safe_id(tool), Chamada=safe_id(identity), **details)
-        before, after = DESCRIPTIONS.get(tool, ("A consultar o browser.", "Consulta concluída."))
+        arguments = self.tool_arguments.setdefault(identity, item.get("arguments"))
+        description = describe(tool, arguments)
+        if method == "item/started" and self.log:
+            self.log.step(description)
         operation = self.operations.get(identity)
         if operation is None:
-            operation = Operation(id=identity, elapsed_ms=self.report.elapsed_ms(), description=before,
+            operation = Operation(id=identity, elapsed_ms=self.report.elapsed_ms(), description=description,
                                   tool=tool, status="running")
             self.operations[identity] = operation
             self.metrics["mcp_calls"] += 1
         if method == "item/completed":
             failed = item.get("status") != "completed" or bool(item.get("error"))
-            self.record("ERROR" if failed else "OK", safe_id(tool), Chamada=safe_id(identity),
-                        Duração_ms=item.get("durationMs"),
-                        Sinal=error_signal(item.get("error")) if failed else None,
-                        Estado="falha; detalhe bruto omitido" if failed else "sucesso da chamada")
+            error = item["error"].get("message") if isinstance(item.get("error"), dict) else None
+            if self.log:
+                if failed:
+                    self.log.step(f"Falhou: {description} ({error_signal(error)})")
+                self.log.tool(identity, tool, arguments, status="error" if failed else "ok",
+                              duration_ms=item.get("durationMs"), result=result_text(item.get("result")), error=error)
             operation.status = "error" if failed else "completed"
-            operation.description = "A operação no browser falhou." if failed else after
+            operation.description = f"Falhou: {description}" if failed else description
             operation.duration_ms = item.get("durationMs")
             self.metrics["mcp_completed"] += 1
             self.metrics["mcp_failed"] += int(failed)
@@ -198,6 +194,25 @@ class Job:
                                          "duration_ms": operation.duration_ms})
             if not failed and tool.startswith("browser_") and isinstance(item.get("result"), dict):
                 self.links.collect(item["result"])
+
+
+def result_text(result) -> str | None:
+    if not isinstance(result, dict):
+        return None
+    parts = [part.get("text") for part in result.get("content", []) if isinstance(part, dict) and part.get("type") == "text"]
+    return "\n".join(part for part in parts if isinstance(part, str))
+
+
+def summary_lines(job: Job) -> list[str]:
+    lines = [f"Duração: {round(job.report.elapsed_ms() / 1000)} s · {job.metrics['mcp_calls']} chamadas a ferramentas"]
+    if job.error_code:
+        lines.append(f"Categoria do erro: {job.error_code}")
+    for change in job.cart_changes:
+        lines.append(f"Alteração verificada: {change.operation} {change.name or 'carrinho'} → quantidade final {change.quantity_after}")
+    tokens = job.metrics.get("tokens") or {}
+    if tokens.get("totalTokens"):
+        lines.append(f"Tokens: {tokens['totalTokens']}")
+    return lines
 
 
 async def run_job(job: Job, lock: asyncio.Lock, settings: Settings):
@@ -277,8 +292,7 @@ async def run_job(job: Job, lock: asyncio.Lock, settings: Settings):
             status, message, job.error_code = "error", "Falha ao encerrar os recursos do Codex.", "cleanup_failed"
         for operation in job.operations.values():
             if operation.status == "running":
-                job.record("INTERRUPTED", safe_id(operation.tool or operation.id),
-                           Estado="Sem evento de conclusão antes do fim da sessão")
+                job.log.step(f"Interrompido: {operation.description}")
                 operation.status = "cancelled" if status == "cancelled" else "error"
                 operation.description = "Operação interrompida."
         job.report.operations = []
@@ -291,12 +305,7 @@ async def run_job(job: Job, lock: asyncio.Lock, settings: Settings):
                            error_code=job.error_code, resources_closed=job.client.closed,
                            approvals=[entry.model_dump(mode="json") for entry in job.approvals.history])
         try:
-            for change in job.cart_changes:
-                job.record("VERIFIED", "Verificação aceite no resultado estruturado", Operação=change.operation,
-                           Produto=change.name, Quantidade_final=change.quantity_after, Aprovação=change.approval_id)
-            job.record("RESULT", message[:4000], Estado=status, Categoria=safe_id(job.error_code) if job.error_code else "sem erro",
-                       Duração_ms=job.report.elapsed_ms(), Chamadas_MCP=job.metrics["mcp_calls"])
-            job.log.diagnostic(job.metrics)
+            job.log.finish(status, message, summary_lines(job), job.metrics)
         finally:
             if temporary:
                 with suppress(OSError):
@@ -340,8 +349,8 @@ async def progress(session_id: str, request: Request):
 async def cancel(session_id: str, request: Request):
     job = find_job(session_id, request)
     if job.status in {"running", "waiting_approval", "cancelling"}:
-        if job.status != "cancelling":
-            job.record("CANCEL", "Cancelamento solicitado pelo cliente")
+        if job.status != "cancelling" and job.log:
+            job.log.step("Cancelamento pedido pela app")
         job.status = "cancelling"
         job.approvals.cancel()
         job.cancel.set()

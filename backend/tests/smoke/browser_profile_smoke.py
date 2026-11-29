@@ -169,7 +169,7 @@ def main(cli: str):
                     cancelled = True
                     release.set()
                 if body["status"] not in {"running", "cancelling"}:
-                    diagnostic = json.loads((app.state.codex_jobs[body["id"]].log.directory / "diagnostic.json").read_text(encoding="utf-8"))
+                    diagnostic = json.loads((app.state.codex_jobs[body["id"]].log.detail / "sessao.json").read_text(encoding="utf-8"))
                     record = {"label": label, "status": body["status"], "observations": observations[before:],
                               "metrics": diagnostic, "profile_exists": profile.is_dir()}
                     if cancelled:

@@ -7,11 +7,8 @@ import os
 import secrets
 import sys
 import tempfile
-import threading
 import time
-from contextlib import contextmanager
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -21,93 +18,12 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from api.main import app
+from tests.fixtures.shop import CATALOG, local_shop
 from tests.support.http_server import local_server
 
 
-PRODUCTS = {"A": "Leite Demo A", "B": "Arroz Demo B", "C": "Massa Demo C"}
-PAGE = """<!doctype html><meta charset="utf-8"><title>Loja local Call2Cart</title>
-<h1>Loja local de teste — sem contas e sem compras reais</h1>
-<main>
-<article><h2><a href="/product/A">Leite Demo A</a></h2><p>1 L — 1,00 EUR — 1,00 EUR/L</p>
-<button onclick="mutate('add','A',1)">Adicionar Leite Demo A</button></article>
-<article><h2><a href="/product/B">Arroz Demo B</a></h2><p>1 kg — 2,00 EUR — 2,00 EUR/kg</p>
-<button onclick="mutate('add','B',1)">Adicionar Arroz Demo B</button></article>
-<article><h2><a href="/product/C">Massa Demo C</a></h2><p>500 g — 1,50 EUR — 3,00 EUR/kg</p>
-<button onclick="mutate('add','C',1)">Adicionar Massa Demo C</button></article>
-</main><h2>Carrinho observado</h2><section id="cart"></section>
-<button onclick="mutate('clear',null,null)">Esvaziar carrinho</button>
-<script>
-const names={A:'Leite Demo A',B:'Arroz Demo B',C:'Massa Demo C'};
-async function show(){
- const cart=await (await fetch('/state')).json();
- document.getElementById('cart').innerHTML=Object.entries(cart).map(([id,qty])=>
- `<div><p>${names[id]} — Quantidade atual: ${qty}</p>
- <label>Quantidade ${names[id]} <input id="qty-${id}" type="number" min="0" value="${qty}"></label>
- <button onclick="mutate('set_quantity','${id}',Number(document.getElementById('qty-${id}').value))">Aplicar quantidade ${names[id]}</button>
- <button onclick="mutate('remove','${id}',null)">Remover ${names[id]}</button></div>`).join('')||'<p>Carrinho vazio</p>';
-}
-async function mutate(operation,product,quantity){
- await fetch('/mutate',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({operation,product,quantity})});await show();
-}show();</script>""".encode("utf-8")
-
-
-@contextmanager
-def local_shop():
-    cart, mutations, reads = {}, [], []
-    lock = threading.Lock()
-
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-        def do_GET(self):
-            with lock:
-                if self.path == "/state":
-                    reads.append({"at": time.monotonic(), "cart": dict(cart)})
-                    content, mime = json.dumps(cart).encode(), "application/json"
-                else:
-                    content, mime = PAGE, "text/html; charset=utf-8"
-            self.send_response(200)
-            self.send_header("Content-Type", mime)
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(content)
-
-        def do_POST(self):
-            if self.path != "/mutate":
-                self.send_error(404)
-                return
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-            operation, product, quantity = body["operation"], body["product"], body["quantity"]
-            with lock:
-                if operation == "add":
-                    cart[product] = cart.get(product, 0) + quantity
-                elif operation == "set_quantity":
-                    if quantity:
-                        cart[product] = quantity
-                    else:
-                        cart.pop(product, None)
-                elif operation == "remove":
-                    cart.pop(product, None)
-                elif operation == "clear":
-                    cart.clear()
-                else:
-                    self.send_error(400)
-                    return
-                mutations.append({"at": time.monotonic(), **body, "cart": dict(cart)})
-            self.send_response(204)
-            self.end_headers()
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_port}/", cart, mutations, reads
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join()
+A, B, C = "leite-mg-1", "arroz-agulha-1", "massa-esparguete-05"
+PRODUCTS = {key: CATALOG[key].name for key in (A, B, C)}
 
 
 async def independent_mcp(cli: str, output: Path, profile: Path, url: str):
@@ -126,9 +42,9 @@ async def independent_mcp(cli: str, output: Path, profile: Path, url: str):
                 assert not navigation.is_error
                 snapshot = await client.call_tool("browser_snapshot", {})
                 assert not snapshot.is_error
-                assert any("Loja local Call2Cart" in getattr(part, "text", "") for part in snapshot.content)
+                assert any("Mercado Demo" in getattr(part, "text", "") for part in snapshot.content)
                 response = await client.call_tool("cart_request_approval", {"proposal": {
-                    "shop": "Loja local", "operation": "add", "product_name": "Leite Demo A", "quantity": 1}})
+                    "shop": "Loja local", "operation": "add", "product_name": PRODUCTS[A], "quantity": 1}})
                 assert response.is_error
                 assert any("Não existe serviço" in getattr(part, "text", "") for part in response.content)
                 await client.call_tool("browser_close", {})
@@ -143,7 +59,7 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
     output.mkdir(parents=True)
     records = []
     with patch("api.routes.agent.LOG_ROOT", output / "sessions"), tempfile.TemporaryDirectory(prefix="call2cart-cart-test-") as temporary, local_shop() as shop, local_server(app) as base:
-        url, cart, mutations, reads = shop
+        url, cart, mutations = shop.url, shop.state.cart, shop.state.mutations
         records.append({"label": "independent_mcp", **asyncio.run(independent_mcp(cli, output, Path(temporary) / "independent-profile", url))})
         profile = Path(temporary) / "profile"
         os.environ["CALL2CART_CODEX_BROWSER_PROFILE_DIR"] = str(profile)
@@ -202,17 +118,17 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
                         record.update(status=body["status"], final_approvals=body["approvals"], cart=dict(cart),
                                       mutations=mutations[before:], profile_preserved=profile.is_dir(),
                                       answer=(body.get("session") or {}).get("description"), summary=body.get("session"))
-                        diagnostic = app.state.codex_jobs[body["id"]].log.directory / "diagnostic.json"
-                        record["metrics"] = json.loads(diagnostic.read_text(encoding="utf-8"))
-                        session_log = diagnostic.with_name("session.log")
-                        timeline = session_log.read_text(encoding="utf-8")
-                        assert "[INPUT]" in timeline and "[TOOL]" in timeline and "[RESULT]" in timeline
-                        assert "[APPROVAL]" in timeline if seen else True
+                        log = app.state.codex_jobs[body["id"]].log
+                        record["metrics"] = json.loads((log.detail / "sessao.json").read_text(encoding="utf-8"))
+                        timeline = (log.directory / "resumo.md").read_text(encoding="utf-8")
+                        assert "## Passos" in timeline and "## Resultado" in timeline
+                        assert "Aprovação pedida" in timeline if seen else True
+                        labels = {"approved": "aprovada", "rejected": "rejeitada", "expired": "expirou", "cancelled": "cancelada"}
                         for approval in body["approvals"]:
-                            assert f"[{approval['status'].upper()}]" in timeline
-                        assert "### Snapshot" not in timeline and "<html" not in timeline
-                        assert timeline.count("[TOOL]") == record["metrics"]["mcp_calls"]
-                        record["session_log"] = str(session_log)
+                            assert f"Aprovação {labels[approval['status']]}" in timeline
+                        steps = [json.loads(line) for line in (log.detail / "passos.jsonl").read_text(encoding="utf-8").splitlines()]
+                        assert sum(step["type"] == "tool" for step in steps) == record["metrics"]["mcp_calls"]
+                        record["session_log"] = str(log.directory)
                         record["timeline_checked"] = True
                         assert record["metrics"]["resources_closed"]
                         assert body["status"] == ("cancelled" if cancel else "completed"), body.get("error_code")
@@ -234,30 +150,30 @@ def main(cli: str, quick: bool, case: str = "full", structured_results: bool = F
 
         try:
             if case == "full":
-                first = run("approve_reject_continue", "Adiciona por esta ordem uma unidade de Leite Demo A, uma de Arroz Demo B e uma de Massa Demo C. Trata cada artigo separadamente, pede a aprovação lógica e verifica o carrinho após cada execução. Se um for rejeitado, continua para o seguinte. No fim distingue aprovados e rejeitados.",
+                first = run("approve_reject_continue", f"Adiciona por esta ordem uma unidade de {PRODUCTS[A]}, uma de {PRODUCTS[B]} e uma de {PRODUCTS[C]}. Trata cada artigo separadamente, pede a aprovação lógica e verifica o carrinho após cada execução. Se um for rejeitado, continua para o seguinte. No fim distingue aprovados e rejeitados.",
                             [True, False, True], first_wait=1 if quick else 100)
-                assert cart == {"A": 1, "C": 1}, cart
+                assert cart == {A: 1, C: 1}, cart
                 assert [entry["proposal"]["product_name"] for entry in first["approvals"]] == list(PRODUCTS.values())
                 if structured_results:
-                    assert {p["url"] for p in first["summary"]["products"]} == {url + "product/" + p for p in PRODUCTS}
-                    assert [(c["operation"], c["name"], c["quantity_after"]) for c in first["summary"]["cart_changes"]] == [("add", PRODUCTS["A"], 1), ("add", PRODUCTS["C"], 1)]
-                quantity = run("set_quantity", "Altera a quantidade total de Leite Demo A para 3 unidades com uma única aprovação lógica e verifica a quantidade final.", [True])
+                    assert {p["url"] for p in first["summary"]["products"]} == {url + "produto/" + p for p in PRODUCTS}
+                    assert [(c["operation"], c["name"], c["quantity_after"]) for c in first["summary"]["cart_changes"]] == [("add", PRODUCTS[A], 1), ("add", PRODUCTS[C], 1)]
+                quantity = run("set_quantity", f"Altera a quantidade total de {PRODUCTS[A]} para 3 unidades com uma única aprovação lógica e verifica a quantidade final.", [True])
                 if structured_results:
                     assert quantity["summary"]["cart_changes"][0]["quantity_after"] == 3
-                assert cart == {"A": 3, "C": 1}, cart
-                removed = run("remove", "Remove do carrinho a linha Massa Demo C, com aprovação, e verifica o resultado.", [True])
+                assert cart == {A: 3, C: 1}, cart
+                removed = run("remove", f"Remove do carrinho a linha {PRODUCTS[C]}, com aprovação, e verifica o resultado.", [True])
                 if structured_results:
                     assert removed["summary"]["cart_changes"][0]["operation"] == "remove"
-                assert cart == {"A": 3}, cart
+                assert cart == {A: 3}, cart
                 cleared = run("clear", "Esvazia o carrinho, com uma aprovação para a operação completa, e verifica o estado vazio.", [True])
                 if structured_results:
                     assert cleared["summary"]["cart_changes"][0]["operation"] == "clear"
                 assert cart == {}, cart
             if not quick and case in {"full", "remaining", "expiry"}:
-                run("real_expiry", "Adiciona uma unidade de Arroz Demo B. Pede aprovação; se expirar, não repitas a proposta nem executes a alteração. Termina indicando o resultado.", expiry=True)
+                run("real_expiry", f"Adiciona uma unidade de {PRODUCTS[B]}. Pede aprovação; se expirar, não repitas a proposta nem executes a alteração. Termina indicando o resultado.", expiry=True)
                 assert cart == {}, cart
             if case in {"full", "remaining", "cancellation"}:
-                run("cancel_waiting", "Adiciona uma unidade de Leite Demo A, pedindo aprovação antes da alteração.", cancel=True)
+                run("cancel_waiting", f"Adiciona uma unidade de {PRODUCTS[A]}, pedindo aprovação antes da alteração.", cancel=True)
                 run("recovery_after_cancel", "Consulta o carrinho sem fazer alterações e indica se está vazio.")
             assert cart == {}, cart
         finally:
@@ -276,7 +192,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.serve_only:
         with local_shop() as shop:
-            print("Loja local sem contas:", shop[0], flush=True)
+            print("Loja local sem contas:", shop.url, flush=True)
             input("Prime Enter para encerrar a loja de teste. ")
     else:
         if not args.playwright_cli:

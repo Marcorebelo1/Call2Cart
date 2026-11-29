@@ -1,4 +1,4 @@
-"""Timing and status of each MCP tool call; never arguments or page contents."""
+"""Timing, status and result size of each MCP tool call; never arguments or page contents."""
 
 import asyncio
 import json
@@ -9,13 +9,14 @@ from time import perf_counter
 from fastmcp.server.middleware import Middleware
 
 from approvals import APPROVAL_TRANSPORT_SECONDS
+from mcp_server.middleware.checkout_guard import CheckoutBlocked
 
 
 PROCESS_START = perf_counter()
 
 
 class Metrics(Middleware):
-    """Record timing and status only, never tool arguments or page contents."""
+    """Record timing, status and result size only, never tool arguments or page contents."""
 
     def __init__(self, path: Path, *, persistent: bool = False, navigation_timeout: float = 90):
         self.path = path
@@ -41,19 +42,24 @@ class Metrics(Middleware):
                 from fastmcp.exceptions import ToolError
                 raise ToolError("A gravação de conteúdo do browser em ficheiros está desativada neste modo.")
             start = perf_counter()
-            status = "exception"
+            status, size = "exception", None
             self.record("tool_started", name=context.message.name)
             try:
                 timeout = APPROVAL_TRANSPORT_SECONDS if context.message.name == "cart_request_approval" else self.navigation_timeout
                 async with asyncio.timeout(timeout):
                     result = await call_next(context)
+                size = sum(len(getattr(item, "text", "") or "") for item in getattr(result, "content", None) or [])
                 if self.persistent and result.is_error and any("Browser is already in use" in getattr(item, "text", "") for item in result.content):
                     from fastmcp.exceptions import ToolError
                     raise ToolError("O perfil do browser está ocupado. Fecha a outra instância e tenta novamente; não removas locks do Chromium.")
                 status = "error" if result.is_error else "ok"
                 return result
+            except CheckoutBlocked as blocked:
+                status = "blocked"
+                self.record("guardrail", name=context.message.name, guard="checkout", reason=blocked.reason)
+                raise
             finally:
-                self.record("tool", name=context.message.name, status=status,
+                self.record("tool", name=context.message.name, status=status, result_chars=size,
                             duration_ms=round((perf_counter() - start) * 1000, 3))
 
     async def on_list_tools(self, context, call_next):

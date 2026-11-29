@@ -86,7 +86,7 @@ def main(cli: str | None, cancel_only: bool = False):
                 if body["status"] not in {"running", "cancelling"}:
                     result["status"] = body["status"]
                     result["answer"] = (body.get("session") or {}).get("description")
-                    diagnostic = app.state.codex_jobs[body["id"]].log.directory / "diagnostic.json"
+                    diagnostic = app.state.codex_jobs[body["id"]].log.detail / "sessao.json"
                     # Terminal state and diagnostics are written on the same event-loop tick.
                     result["metrics"] = json.loads(diagnostic.read_text(encoding="utf-8"))
                     assert result["metrics"]["resources_closed"]

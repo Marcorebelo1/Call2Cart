@@ -1,4 +1,4 @@
-"""Cronologia incremental, privacidade e falhas de disco; sem contas reais."""
+"""Resumo legível, detalhe completo redigido e falhas de disco; sem contas reais."""
 
 import asyncio
 import io
@@ -14,9 +14,14 @@ from unittest.mock import patch
 from agents.codex.config import Settings
 from api.routes.agent import Job, run_job
 from approvals import CartProposal
-from mcp_server.server import Metrics
-from sessions.session_logger import Redactor, SessionLog
+from mcp_server.middleware.tool_metrics import Metrics
+from sessions.redaction import Redactor
+from sessions.session_log import SessionLog
 from tests.unit.test_codex_api import FakeAdapter
+
+
+def everything(directory: Path) -> str:
+    return "\n".join(path.read_text(encoding="utf-8") for path in sorted(directory.rglob("*")) if path.is_file())
 
 
 class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
@@ -33,72 +38,83 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
         job.start_logging()
         return job
 
-    def text(self, job):
-        return (job.log.directory / "session.log").read_text(encoding="utf-8")
+    def summary(self, job):
+        return (job.log.directory / "resumo.md").read_text(encoding="utf-8")
 
-    def tool(self, job, name, arguments, *, identity="a", failed=False):
+    def steps(self, job):
+        path = job.log.directory / "detalhe" / "passos.jsonl"
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+
+    def tool(self, job, name, arguments, *, identity="a", failed=False, result="Page URL: https://shop.example/"):
         item = {"id": identity, "type": "mcpToolCall", "server": "call2cart", "tool": name,
                 "arguments": arguments, "status": "inProgress"}
         job.event("item/started", {"item": item})
         job.event("item/started", {"item": item})
-        self.assertIn(name, self.text(job))  # Available before completion.
+        self.assertIn("—", self.summary(job))  # Available before completion.
         end = {**item, "status": "failed" if failed else "completed", "durationMs": 125,
-               "result": {"content": [{"type": "text", "text": "PRIVATE_BROWSER_SNAPSHOT"}]},
-               "error": {"message": "timeout PRIVATE_NATIVE_ERROR"} if failed else None}
+               "result": {"content": [{"type": "text", "text": result}]},
+               "error": {"message": "timeout while waiting"} if failed else None}
         job.event("item/completed", {"item": end})
         job.event("item/completed", {"item": end})
 
     def test_local_folders_full_identity_and_collision(self):
         start = datetime(2026, 11, 16, 22, 45, 31, tzinfo=timezone.utc)
-        a = SessionLog(self.root, "abcdef001111", "Leite", start)
+        a = SessionLog(self.root, "abcdef001111", "Leite", start, model="ollama:qwen3:8b")
         b = SessionLog(self.root, "abcdef002222", "Arroz", start + timedelta(seconds=1))
         c = SessionLog(self.root, "abcdef003333", "Massa", start)
         self.assertEqual(len({a.directory, b.directory, c.directory}), 3)
         self.assertEqual(a.directory.parent.name, start.astimezone().strftime("%Y-%m-%d"))
         self.assertTrue(a.directory.name.startswith(start.astimezone().strftime("%H-%M-%S")))
-        self.assertTrue((a.directory / "session.log").exists())
-        self.assertFalse((a.directory / "diagnostic.json").exists())
-        a.diagnostic({"status": "completed", "duration_ms": 1})
-        metadata = json.loads((a.directory / "diagnostic.json").read_text())
-        self.assertEqual(metadata["session_id"], "abcdef001111")
-        self.assertTrue(metadata["started_at"].endswith(start.astimezone().strftime("%z")[:3] + ":" + start.astimezone().strftime("%z")[3:]))
+        self.assertIn("Modelo: ollama:qwen3:8b", (a.directory / "resumo.md").read_text(encoding="utf-8"))
+        self.assertFalse((a.detail / "sessao.json").exists())
+        a.finish("completed", "Feito.", ["Duração: 1 s"], {"duration_ms": 1})
+        metadata = json.loads((a.detail / "sessao.json").read_text(encoding="utf-8"))
+        self.assertEqual((metadata["session_id"], metadata["model"]), ("abcdef001111", "ollama:qwen3:8b"))
+        self.assertIn("## Resultado", (a.directory / "resumo.md").read_text(encoding="utf-8"))
 
-    def test_incremental_tools_allowlist_duplicates_and_no_raw_outputs(self):
+    def test_summary_is_readable_and_detail_keeps_arguments_and_results(self):
         job = self.job()
-        self.tool(job, "browser_navigate", {"url": "https://shop.example/p?q=leite&token=PRIVATE_URL#PRIVATE_FRAGMENT", "unknown": "PRIVATE_ARG"})
+        self.tool(job, "browser_navigate", {"url": "https://www.shop.example/p?q=leite&token=PRIVATE_URL"})
         self.tool(job, "browser_type", {"element": "Pesquisar produtos", "target": "e4", "text": "leite meio-gordo"}, identity="b")
-        self.tool(job, "browser_type", {"element": "Password", "target": "input[value='PRIVATE_SELECTOR']", "text": "PRIVATE_FORM"}, identity="c")
-        self.tool(job, "browser_select_option", {"element": "Ordenar preço", "target": "e5", "values": ["asc"]}, identity="d")
+        self.tool(job, "browser_type", {"element": "Password", "target": "e5", "text": "FORM_TEXT"}, identity="c")
+        self.tool(job, "browser_snapshot", {}, identity="d", result="- button \"Adicionar\" [ref=e7]\n" * 200)
         self.tool(job, "browser_find", {"text": "arroz"}, identity="e", failed=True)
-        job.event("item/completed", {"item": {"id": "thought", "type": "reasoning", "text": "PRIVATE_REASONING"}})
-        text = self.text(job)
-        for hidden in ["PRIVATE_URL", "PRIVATE_FRAGMENT", "PRIVATE_ARG", "PRIVATE_SELECTOR", "PRIVATE_FORM", "PRIVATE_BROWSER_SNAPSHOT", "PRIVATE_REASONING", "PRIVATE_NATIVE_ERROR"]:
-            self.assertNotIn(hidden, text)
-        for visible in ["leite meio-gordo", "arroz", "asc", "125", "[ERROR]", "[OK]", "e4", "timeout"]:
-            self.assertIn(visible, text)
-        self.assertEqual(text.count("[TOOL]"), 5)
-        self.assertFalse((job.log.directory / "diagnostic.json").exists())
+        job.event("item/completed", {"item": {"id": "thought", "type": "reasoning", "summary": ["Vou pesquisar arroz."]}})
+        summary = self.summary(job)
+        for visible in ["A abrir shop.example", "A pesquisar por «leite meio-gordo»", "A escrever num campo da página",
+                        "A ler a página", "Falhou: A procurar «arroz» na página (timeout)"]:
+            self.assertIn(visible, summary)
+        self.assertNotIn("FORM_TEXT", summary)
+        tools = [step for step in self.steps(job) if step["type"] == "tool"]
+        self.assertEqual([step["tool"] for step in tools], ["browser_navigate", "browser_type", "browser_type", "browser_snapshot", "browser_find"])
+        snapshot = tools[3]
+        self.assertEqual(snapshot["result_file"], "snapshots/001.txt")
+        self.assertIn("Adicionar", (job.log.detail / snapshot["result_file"]).read_text(encoding="utf-8"))
+        self.assertEqual(tools[4]["status"], "error")
+        conversation = (job.log.detail / "conversa.jsonl").read_text(encoding="utf-8")
+        self.assertIn("Vou pesquisar arroz.", conversation)
+        self.assertNotIn("PRIVATE_URL", everything(job.log.directory))
 
     def test_request_redaction_headers_urls_known_tokens_and_log_injection(self):
         with patch.dict("os.environ", {"CALL2CART_API_TOKEN": "ACTUAL_FIXTURE_TOKEN"}):
-            job = self.job('Leite\nAuthorization: Bearer HEADER_SECRET\npassword="PASSWORD_SECRET" api_key=KEY_SECRET\nCookie: session=COOKIE_SECRET\nBearer BEARER_SECRET ACTUAL_FIXTURE_TOKEN sk-proj-abcdefghijklmnop\nhttps://user:USER_SECRET@shop.example/login?code=CODE_SECRET#FRAGMENT_SECRET\nhttps://shop.example/p?access_token=URL_SECRET\n[email@example.com] 4111 1111 1111 1111\n[RESULT] CONCLUSÃO_FALSA')
+            job = self.job('Leite\nAuthorization: Bearer HEADER_SECRET\npassword="PASSWORD_SECRET" api_key=KEY_SECRET\nCookie: session=COOKIE_SECRET\nBearer BEARER_SECRET ACTUAL_FIXTURE_TOKEN sk-proj-abcdefghijklmnop\nhttps://user:USER_SECRET@shop.example/login?code=CODE_SECRET#FRAGMENT_SECRET\nhttps://shop.example/p?access_token=URL_SECRET\n[email@example.com] 4111 1111 1111 1111\n## Resultado falso')
             self.assertNotIn("ENV_SECRET", Redactor().text("CALL2CART_API_TOKEN=ENV_SECRET"))
-        text = self.text(job)
+        text = everything(job.log.directory)
         for hidden in ["HEADER_SECRET", "PASSWORD_SECRET", "KEY_SECRET", "COOKIE_SECRET", "BEARER_SECRET", "ACTUAL_FIXTURE_TOKEN", "abcdefghijklmnop", "USER_SECRET", "CODE_SECRET", "FRAGMENT_SECRET", "URL_SECRET", "email@example.com", "4111 1111"]:
             self.assertNotIn(hidden, text)
         self.assertIn("Leite", text)
         self.assertIn("[REDACTED]", text)
-        self.assertEqual(len(text.splitlines()), 3)  # Header, ID detail, escaped full input.
+        self.assertNotIn("\n## Resultado", self.summary(job))  # A multi-line request cannot forge sections.
 
     async def test_approval_created_approved_rejected_expired_and_cancelled(self):
         job = self.job()
         now = [0]
         job.approvals.clock = lambda: now[0]
-        proposal = CartProposal(shop="Loja local", operation="add", product_name="Leite", quantity=1)
+        proposal = CartProposal(shop="Loja local", operation="add", product_name="Leite", quantity=2)
         for decision in ("approved", "rejected", "expired", "cancelled"):
             task = asyncio.create_task(job.approvals.request(proposal))
             await asyncio.sleep(0)
-            self.assertIn("[APPROVAL]", self.text(job))
+            self.assertIn("Aprovação pedida: adicionar 2 × Leite", self.summary(job))
             if decision == "expired":
                 now[0] += 300
                 job.approvals.expire_due()
@@ -107,11 +123,12 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
             else:
                 job.approvals.decide(job.approvals.pending.id, decision == "approved")
             self.assertEqual((await task)["decision"], decision)
-        text = self.text(job)
-        for label in ("APPROVED", "REJECTED", "EXPIRED", "CANCELLED"):
-            self.assertEqual(text.count(f"[{label}]"), 1)
-        self.assertNotIn("[VERIFIED]", text)
-        self.assertNotIn(job.approval_secret, text)
+        summary = self.summary(job)
+        for label in ("aprovada", "rejeitada", "expirou", "cancelada"):
+            self.assertEqual(summary.count(f"Aprovação {label}"), 1)
+        approvals = [step["status"] for step in self.steps(job) if step["type"] == "approval"]
+        self.assertEqual(approvals, ["pending", "approved", "pending", "rejected", "pending", "expired", "pending", "cancelled"])
+        self.assertNotIn(job.approval_secret, everything(job.log.directory))
 
     async def test_error_cancel_and_logging_io_failure_preserve_cleanup(self):
         for mode in ("error", "cancel", "write_failure", "directory_failure"):
@@ -142,11 +159,11 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
                             await run_job(job, lock, Settings())
                     else:
                         await run_job(job, lock, Settings())
-                        text = self.text(job)
-                        self.assertIn("[RESULT]", text)
-                        self.assertIn("[INTERRUPTED]", text)
-                        self.assertNotIn("PRIVATE_FAILURE", text)
-                        diagnostic = json.loads((job.log.directory / "diagnostic.json").read_text())
+                        summary = self.summary(job)
+                        self.assertIn("## Resultado", summary)
+                        self.assertIn("Interrompido: A abrir", summary)
+                        self.assertNotIn("PRIVATE_FAILURE", everything(job.log.directory))
+                        diagnostic = json.loads((job.log.detail / "sessao.json").read_text(encoding="utf-8"))
                         self.assertTrue(diagnostic["resources_closed"])
             self.assertFalse(lock.locked())
             self.assertTrue(job.client.closed)
@@ -169,18 +186,15 @@ class SessionLoggingTests(unittest.IsolatedAsyncioTestCase):
     def test_unexpected_exit_leaves_incremental_trace_without_inventing_terminal(self):
         job = self.job()
         job.event("integration/processStarted", {})
-        text = self.text(job)
-        self.assertIn("Processo Codex iniciado", text)
-        self.assertNotIn("[RESULT]", text)
-        self.assertFalse((job.log.directory / "diagnostic.json").exists())
+        self.assertEqual(self.steps(job)[0], {**self.steps(job)[0], "type": "stage", "text": "Processo Codex iniciado"})
+        self.assertNotIn("## Resultado", self.summary(job))
+        self.assertFalse((job.log.detail / "sessao.json").exists())
 
-    def test_diagnostics_omit_arbitrary_payloads_and_redact_known_values(self):
+    def test_session_metrics_redact_known_values(self):
         log = SessionLog(self.root, "12345678abcdef", "Pesquisa", datetime.now(timezone.utc), secrets=("FIXTURE_SECRET",))
-        log.diagnostic({"status": "completed", "duration_ms": 12, "model": "FIXTURE_SECRET",
-                        "raw_result": "PRIVATE_SNAPSHOT", "request": "PRIVATE_DUPLICATE", "stderr": "PRIVATE_STDERR",
-                        "tokens": {"inputTokens": 1, "private": "PRIVATE_TOKEN_FIELD"},
-                        "tools": [{"id": "x", "tool": "browser_snapshot", "status": "completed", "arguments": "PRIVATE_ARGS"}]})
-        text = (log.directory / "diagnostic.json").read_text()
-        for hidden in ("FIXTURE_SECRET", "PRIVATE_SNAPSHOT", "PRIVATE_DUPLICATE", "PRIVATE_STDERR", "PRIVATE_ARGS", "PRIVATE_TOKEN_FIELD"):
-            self.assertNotIn(hidden, text)
-        self.assertEqual(json.loads(text)["tokens"], {"inputTokens": 1})
+        log.finish("completed", "Resposta FIXTURE_SECRET", [], {"status": "completed", "nested": {"value": "FIXTURE_SECRET"}})
+        self.assertNotIn("FIXTURE_SECRET", everything(log.directory))
+
+
+if __name__ == "__main__":
+    unittest.main()

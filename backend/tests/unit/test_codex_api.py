@@ -103,8 +103,8 @@ class CodexApiTests(unittest.TestCase):
         self.assertEqual(status, 202)
         self.assertEqual(initial["status"], "running")
         log = app.state.codex_jobs[initial["id"]].log.directory
-        self.assertIn("[INPUT] Procura um produto.", (log / "session.log").read_text(encoding="utf-8"))
-        self.assertFalse((log / "diagnostic.json").exists())
+        self.assertIn("- Pedido: Procura um produto.", (log / "resumo.md").read_text(encoding="utf-8"))
+        self.assertFalse((log / "detalhe" / "sessao.json").exists())
         _, running = self.request(f"/agent/codex/sessions/{initial['id']}")
         self.assertIsNone(running["session"])
         self.assertTrue(any(op["status"] == "running" for op in running["operations"]))

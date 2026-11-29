@@ -51,10 +51,11 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(lock.locked())
         self.assertTrue(client.closed)
         self.assertIsNotNone(client.process.returncode)
-        log = (job.log.directory / "session.log").read_text(encoding="utf-8")
-        self.assertIn("[RESULT]", log)
-        self.assertNotIn("DO_NOT_EXPOSE", log)
-        self.assertNotIn("SECRET_ERROR", log)
+        summary = (job.log.directory / "resumo.md").read_text(encoding="utf-8")
+        everything = "".join(path.read_text(encoding="utf-8") for path in job.log.directory.rglob("*") if path.is_file())
+        self.assertIn("## Resultado", summary)
+        self.assertNotIn("DO_NOT_EXPOSE", summary)  # Arguments/commentary only in detalhe/.
+        self.assertNotIn("SECRET_ERROR", everything)  # Native error messages are never stored.
         return job
 
     async def test_handshake_events_final_answer_and_redacted_diagnostics(self):
