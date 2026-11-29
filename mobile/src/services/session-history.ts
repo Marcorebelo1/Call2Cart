@@ -13,6 +13,8 @@ export type CartChange = {
 
 export type SessionSummary = {
   id: string;
+  // Absent in sessions saved before the model choice existed.
+  model?: string | null;
   started_at: string;
   duration_ms: number;
   status: 'completed' | 'error' | 'cancelled';
@@ -108,6 +110,7 @@ export function readSession(value: unknown): SessionSummary | undefined {
       !Array.isArray(session.cart) || !session.cart.every((item) =>
         item && typeof item.name === 'string' && Number.isInteger(item.quantity) && item.quantity > 0) ||
       !isActivityList(session.operations) ||
+      (session.model != null && typeof session.model !== 'string') ||
       (session.cart_changes !== undefined && (!Array.isArray(session.cart_changes) || !session.cart_changes.every(isCartChange)))) return;
   return session;
 }
@@ -126,7 +129,8 @@ export function loadHistory(): SessionSummary[] {
 
 export async function saveHistory(sessions: SessionSummary[]) {
   const data = JSON.stringify(sessions.map(session => ({
-    id: session.id, started_at: session.started_at, duration_ms: session.duration_ms, status: session.status,
+    id: session.id, ...(typeof session.model === 'string' ? { model: session.model } : {}),
+    started_at: session.started_at, duration_ms: session.duration_ms, status: session.status,
     request: session.request, description: session.description,
     products: session.products.map(({ name, url }) => ({ name, url })),
     cart: session.cart.map(({ name, quantity }) => ({ name, quantity })),
@@ -150,6 +154,12 @@ export const sessionTime = (value: string) => new Date(value).toLocaleTimeString
 export const sessionStatus = (session: SessionSummary) => ({
   completed: 'Concluída', error: 'Falhou', cancelled: 'Cancelada',
 })[session.status];
+
+/** "codex" → "Codex (harness externo)"; "ollama:qwen3:8b" → "qwen3:8b (agente local)". */
+export function modelName(id: string) {
+  if (id === 'codex') return 'Codex (harness externo)';
+  return id.startsWith('ollama:') ? `${id.slice(7)} (agente local)` : id;
+}
 
 export function elapsedTime(ms: number) {
   const seconds = Math.floor(ms / 1000);

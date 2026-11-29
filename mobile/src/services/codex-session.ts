@@ -127,7 +127,7 @@ export class CodexSession {
     }
   }
 
-  async start(address: string, token: string, request: string) {
+  async start(address: string, token: string, request: string, model?: string) {
     if (this.active || this.starting || this.finishing || this.disposed) return;
     this.starting = true;
     this.cancelIntent = false;
@@ -138,7 +138,7 @@ export class CodexSession {
     const controller = new AbortController();
     this.mutations.add(controller);
     try {
-      const progress = await createCodexSession(address, token, request, controller.signal);
+      const progress = await createCodexSession(address, token, request, controller.signal, model);
       if (controller.signal.aborted) return;
       this.active = { id: progress.id, address: backendAddress(address), request: request.trim(), cancelling: this.cancelIntent };
       await this.callbacks.onActive(this.active);

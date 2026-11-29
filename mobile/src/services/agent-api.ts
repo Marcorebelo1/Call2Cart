@@ -22,9 +22,9 @@ export function backendAddress(value: string): string {
 
 const codexErrors: Record<number, string> = {
   401: 'Token inválido ou ausente. Confirma o token configurado no PC.',
-  404: 'A sessão Codex não está disponível. O backend pode ter reiniciado ou não ter esta integração.',
+  404: 'A sessão do agente não está disponível. O backend pode ter reiniciado ou estar desatualizado.',
   409: 'O agente está ocupado. Espera que o pedido anterior termine antes de tentar novamente.',
-  422: 'Pedido inválido. Escreve entre 1 e 2000 caracteres.',
+  422: 'Pedido inválido. Escreve entre 1 e 2000 caracteres e escolhe um modelo disponível nas Definições.',
   502: 'O agente não conseguiu concluir o pedido. Consulta o registo no PC.',
   503: 'Configura CALL2CART_API_TOKEN no terminal do backend e reinicia o servidor.',
   504: 'O agente excedeu o tempo disponível. Consulta o registo no PC.',
@@ -123,7 +123,7 @@ function isApproval(value: unknown): value is CartApproval {
 }
 
 export function readCodexProgress(value: unknown, expectedId?: string): CodexProgress {
-  const fail = () => { throw new AgentApiError('O backend devolveu um estado Codex inesperado. Não foi enviado outro pedido.'); };
+  const fail = () => { throw new AgentApiError('O backend devolveu um estado do agente inesperado. Não foi enviado outro pedido.'); };
   if (!value || typeof value !== 'object') return fail();
   const p = value as CodexProgress;
   if (typeof p.id !== 'string' || !p.id || (expectedId && p.id !== expectedId) ||
@@ -141,14 +141,32 @@ export function readCodexProgress(value: unknown, expectedId?: string): CodexPro
 }
 
 function codexUrl(address: string, id?: string) {
-  return `${backendAddress(address)}/agent/codex/sessions${id ? '/' + encodeURIComponent(id) : ''}`;
+  return `${backendAddress(address)}/agent/sessions${id ? '/' + encodeURIComponent(id) : ''}`;
 }
 
-export async function createCodexSession(address: string, token: string, text: string, signal?: AbortSignal) {
+export type AgentModel = { id: string; label: string; kind: 'codex' | 'ollama' };
+
+function isModel(value: unknown): value is AgentModel {
+  const model = value as AgentModel;
+  return !!model && typeof model.id === 'string' && !!model.id && typeof model.label === 'string' &&
+    ['codex', 'ollama'].includes(model.kind);
+}
+
+export async function listModels(address: string, token: string, signal?: AbortSignal): Promise<AgentModel[]> {
+  if (!token.trim()) throw new AgentApiError('Introduz o token de acesso para ver os modelos disponíveis.');
+  const models = await sessionRequest(`${backendAddress(address)}/agent/models`, token.trim(), undefined, codexErrors, signal);
+  if (!Array.isArray(models) || !models.length || !models.every(isModel)) {
+    throw new AgentApiError('O backend devolveu uma lista de modelos inesperada.');
+  }
+  return models;
+}
+
+export async function createCodexSession(address: string, token: string, text: string, signal?: AbortSignal, model?: string) {
   if (!token.trim()) throw new AgentApiError('Introduz o token de acesso configurado no PC.');
   if (!text.trim() || text.trim().length > 2000) throw new AgentApiError(codexErrors[422]);
   try {
-    return readCodexProgress(await sessionRequest(codexUrl(address), token.trim(), JSON.stringify({ text: text.trim() }), codexErrors, signal));
+    const body = JSON.stringify({ text: text.trim(), ...(model ? { model } : {}) });
+    return readCodexProgress(await sessionRequest(codexUrl(address), token.trim(), body, codexErrors, signal));
   } catch (error) {
     if (error instanceof AgentApiError) throw error;
     throw new AgentApiError('Não foi possível confirmar o início. O pedido pode ter chegado ao PC; não foi reenviado.');

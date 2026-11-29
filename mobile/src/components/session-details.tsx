@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/theme/themed-text';
 import { FrostedSurface } from '@/components/ui/frosted-surface';
 import { HomeColors } from '@/constants/home-theme';
 import type { DemoSession } from '@/constants/demo-sessions';
-import { cartChangeText, elapsedTime, sessionDate, sessionStatus, sessionTime, type SessionSummary } from '@/services/session-history';
+import { cartChangeText, elapsedTime, modelName, sessionDate, sessionStatus, sessionTime, type SessionSummary } from '@/services/session-history';
 
 export function SessionDetails({ session, requestActions }: {
   session: SessionSummary | DemoSession;
@@ -28,6 +28,7 @@ export function SessionDetails({ session, requestActions }: {
         <ThemedText accessibilityRole="header" style={[styles.title, text]}>{demo ? session.title : 'Detalhes do pedido'}</ThemedText>
         <ThemedText style={[styles.meta, secondary]}>{sessionDate(date)} · {sessionTime(date)}</ThemedText>
         <ThemedText style={[styles.body, text]}>{status} · {duration}</ThemedText>
+        {!demo && session.model && <ThemedText style={[styles.meta, secondary]}>Modelo: {modelName(session.model)}</ThemedText>}
       </View>
 
       <View style={styles.section}>

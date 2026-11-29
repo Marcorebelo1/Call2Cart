@@ -7,7 +7,7 @@ test('Codex usa o contrato atual sem mode e valida até 2000 caracteres', async 
   const h = harness(async (url, options) => { calls.push({ url, ...options }); return reply(progress()); });
   const api = h.load('agent-api');
   await api.createCodexSession('http://pc:8000/', ' test-token ', ' Leite ');
-  assert.equal(calls[0].url, 'http://pc:8000/agent/codex/sessions');
+  assert.equal(calls[0].url, 'http://pc:8000/agent/sessions');
   assert.deepEqual(JSON.parse(calls[0].body), { text: 'Leite' });
   assert.equal(calls[0].headers.Authorization, 'Bearer test-token');
   await api.createCodexSession('http://pc:8000', 't', 'x'.repeat(2000));

@@ -1,7 +1,9 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { AgentApiError, listModels, type AgentModel } from '@/services/agent-api';
 import { CodexSession, type QueryState } from '@/services/codex-session';
+import { effectiveModel, loadModelChoice, saveModelChoice } from '@/services/model-choice';
 import { useAgentSpeech } from '@/hooks/use-agent-speech';
 import { loadActiveSession, loadHistory, saveActiveSession, saveHistory, type SessionSummary } from '@/services/session-history';
 
@@ -43,6 +45,32 @@ function useSessionState() {
     if (mounted.current) setHistory({ sessions: next, error });
     return saved;
   }, [stored]);
+
+  const [savedModel, setSavedModel] = useState<string | null>(() => {
+    try { return loadModelChoice(); } catch { return null; }
+  });
+  const [models, setModels] = useState<{ list: AgentModel[] | null; error: string; loading: boolean }>(
+    { list: null, error: '', loading: false });
+
+  const refreshModels = useCallback(async (signal?: AbortSignal) => {
+    if (!address.trim() || !token.trim()) return;
+    setModels(previous => ({ ...previous, loading: true, error: '' }));
+    try {
+      const list = await listModels(address, token, signal);
+      if (mounted.current && !signal?.aborted) setModels({ list, error: '', loading: false });
+    } catch (error) {
+      if (!mounted.current || signal?.aborted) return;
+      const message = error instanceof AgentApiError ? error.message : 'Não foi possível obter os modelos do backend.';
+      setModels(previous => ({ ...previous, error: message, loading: false }));
+    }
+  }, [address, token]);
+
+  const chooseModel = useCallback((id: string) => {
+    setSavedModel(id);
+    saveModelChoice(id).catch(() => {
+      if (mounted.current) setModels(previous => ({ ...previous, error: 'Não foi possível guardar a escolha do modelo neste dispositivo.' }));
+    });
+  }, []);
 
   const [controller] = useState(() => new CodexSession({
     onChange: () => {}, onActive: async () => {}, onResult: async () => false,
@@ -98,10 +126,14 @@ function useSessionState() {
   async function send() {
     if (processing || controller.active) return;
     void speech.stop();
-    await controller.start(address, token, text);
+    // A saved model the backend no longer offers is sent as is: the backend refuses it with a clear message.
+    await controller.start(address, token, text, savedModel ?? models.list?.[0]?.id);
   }
 
+  const selectedModel = effectiveModel(models.list, savedModel);
+
   return { address, setAddress, token, setToken, text, setText, query, send, speech, history,
+    models, savedModel, selectedModel, chooseModel, refreshModels,
     cancel: () => controller.cancel(), canCancel: processing,
     cancelling: query.status === 'processing' && query.cancelBusy, resetCall,
     decide: (id: string, approved: boolean) => controller.decide(id, approved),

@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, TextInput, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ModelPicker } from '@/components/model-picker';
 import { ThemedText } from '@/components/theme/themed-text';
 import { HomeColors } from '@/constants/home-theme';
 import { useAgentSession } from '@/hooks/agent-session';
@@ -20,8 +21,8 @@ export default function SettingsScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <View style={styles.content}>
           <ThemedText accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Definições</ThemedText>
-          <ThemedText style={{ color: colors.secondary }}>Agente</ThemedText>
-          <ThemedText style={{ color: colors.text }}>Codex — aprovações de carrinho</ThemedText>
+          <ThemedText style={{ color: colors.secondary }}>Modelo</ThemedText>
+          <ModelPicker editable={editable} />
           <ThemedText style={{ color: colors.secondary }}>Ligação ao PC</ThemedText>
           <View style={styles.field}>
             <ThemedText style={{ color: colors.text }}>Endereço do backend</ThemedText>
@@ -55,7 +56,7 @@ export default function SettingsScreen() {
             />
           </View>
           <ThemedText style={[styles.note, { color: colors.secondary }]}>
-            O endereço pode vir pré-preenchido da configuração local. Introduz o token configurado no PC; fica apenas em memória até recarregares a app. O ID e endereço de uma sessão Codex ativa são guardados para retomar a consulta.
+            O endereço pode vir pré-preenchido da configuração local. Introduz o token configurado no PC; fica apenas em memória até recarregares a app. O ID e endereço de uma sessão ativa são guardados para retomar a consulta. A escolha do modelo fica guardada neste dispositivo; a lista vem sempre do PC.
           </ThemedText>
           <ThemedText style={[styles.note, { color: colors.secondary }]}>Com HTTP, o token Bearer circula sem encriptação. Usa apenas uma rede local de confiança; não exponhas o backend à Internet.</ThemedText>
         </View>
