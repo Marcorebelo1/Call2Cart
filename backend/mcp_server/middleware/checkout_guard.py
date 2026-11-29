@@ -8,8 +8,9 @@ each result. Cart pages stay allowed even when a shop serves them under
 
 import re
 
-from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware
+
+from mcp_server.middleware.blocked import GuardBlocked
 
 
 CHECKOUT_PATH = re.compile(r"checkout|payment|pagamento|pagar|finalizar|confirmar-encomenda|order[-/]?confirm|place-?order", re.I)
@@ -24,10 +25,9 @@ MESSAGE = ("Bloqueado pelo Call2Cart: checkout, pagamento e submissão de encome
            "Volta ao carrinho ou continua a pesquisa.")
 
 
-class CheckoutBlocked(ToolError):
+class CheckoutBlocked(GuardBlocked):
     def __init__(self, reason: str):
-        super().__init__(MESSAGE)
-        self.reason = reason
+        super().__init__("checkout", reason, MESSAGE)
 
 
 def is_checkout_url(url: str) -> bool:

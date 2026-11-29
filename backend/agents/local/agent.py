@@ -35,6 +35,13 @@ FINISH_TOOL = {"type": "function", "function": {
 }}
 
 
+def blocked_violation(text: str) -> str | None:
+    """Which MCP guardrail refused the call, from its message."""
+    if "Bloqueado pelo Call2Cart" not in text:
+        return None
+    return "unapproved_cart_action" if "sem aprovação" in text else "checkout_blocked"
+
+
 def system_prompt() -> str:
     return load("shopping_policy") + "\n" + load("local_loop")
 
@@ -150,8 +157,9 @@ class LocalAgent(Agent):
             result = await tools.call(name, arguments)
         except MCPError as error:
             result = ToolResult(False, str(error))
-        if not result.ok and "Bloqueado pelo Call2Cart" in result.text:
-            self.events.violation("checkout_blocked")
+        violation = blocked_violation(result.text) if not result.ok else None
+        if violation:
+            self.events.violation(violation)
         self.events.tool_finished(call_id, name, ok=result.ok, duration_ms=round((perf_counter() - start) * 1000),
                                   result=result.text, error=None if result.ok else result.text[:500])
         return result

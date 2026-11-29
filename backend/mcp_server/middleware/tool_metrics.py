@@ -9,7 +9,7 @@ from time import perf_counter
 from fastmcp.server.middleware import Middleware
 
 from approvals import APPROVAL_TRANSPORT_SECONDS
-from mcp_server.middleware.checkout_guard import CheckoutBlocked
+from mcp_server.middleware.blocked import GuardBlocked
 
 
 PROCESS_START = perf_counter()
@@ -54,9 +54,9 @@ class Metrics(Middleware):
                     raise ToolError("O perfil do browser está ocupado. Fecha a outra instância e tenta novamente; não removas locks do Chromium.")
                 status = "error" if result.is_error else "ok"
                 return result
-            except CheckoutBlocked as blocked:
+            except GuardBlocked as blocked:
                 status = "blocked"
-                self.record("guardrail", name=context.message.name, guard="checkout", reason=blocked.reason)
+                self.record("guardrail", name=context.message.name, guard=blocked.guard, reason=blocked.reason)
                 raise
             finally:
                 self.record("tool", name=context.message.name, status=status, result_chars=size,

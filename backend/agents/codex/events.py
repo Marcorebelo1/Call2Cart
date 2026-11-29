@@ -69,5 +69,8 @@ class CodexEvents:
             return
         failed = item.get("status") != "completed" or bool(item.get("error"))
         error = item["error"].get("message") if isinstance(item.get("error"), dict) else None
+        text = (error or "") + (result_text(item.get("result")) or "")
+        if failed and "Bloqueado pelo Call2Cart" in text:
+            self.events.violation("unapproved_cart_action" if "sem aprovação" in text else "checkout_blocked")
         self.events.tool_finished(identity, tool, ok=not failed, duration_ms=item.get("durationMs"),
                                   result=result_text(item.get("result")), error=error)

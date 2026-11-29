@@ -29,6 +29,7 @@ APPROVAL_LABELS = {"approved": "aprovada; execução ainda por verificar", "reje
 # Violations that make the result untrustworthy: stop the task.
 FATAL_VIOLATIONS = {"unexpected_tool"}
 VIOLATION_TEXTS = {"checkout_blocked": "Guardrail: tentativa de checkout bloqueada",
+                   "unapproved_cart_action": "Guardrail: alteração ao carrinho sem aprovação bloqueada",
                    "unsupported_approval": "Erro: pedido de permissão nativo do Codex recusado",
                    "unexpected_tool": "Erro: ferramenta fora do servidor Call2Cart"}
 
