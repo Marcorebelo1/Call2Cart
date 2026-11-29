@@ -46,7 +46,7 @@ class OllamaClient:
         if response.status_code >= 400:
             detail = response.text[:1000]
             # Ollama answers 500 when it cannot parse the model's own tool-call output.
-            code = "malformed_output" if re.search(r"syntax error|parse|unmarshal|invalid character", detail, re.I) else "ollama_error"
+            code = "malformed_output" if re.search(r"syntax error|pars(e|ing)|unmarshal|invalid character", detail, re.I) else "ollama_error"
             raise LLMError(code, "O Ollama recusou o pedido ao modelo.", detail)
         try:
             data = response.json()

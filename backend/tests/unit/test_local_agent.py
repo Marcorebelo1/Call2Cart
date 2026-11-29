@@ -217,3 +217,17 @@ class PageSplitTests(unittest.TestCase):
         parts = split_lines(text, 1000)
         self.assertEqual("".join(parts), text)
         self.assertTrue(all(len(part) <= 1000 for part in parts))
+
+
+class OllamaErrorTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unparsable_tool_calls_are_classified_for_a_retry(self):
+        import httpx
+        from agents.llm.ollama import OllamaClient
+        for body in ('{"error":"error parsing tool call: raw=..."}', '{"error":"XML syntax error on line 2"}'):
+            client = OllamaClient("fake")
+            client.http = httpx.AsyncClient(transport=httpx.MockTransport(lambda request, body=body: httpx.Response(500, text=body)),
+                                            base_url="http://ollama")
+            with self.assertRaises(LLMError) as caught:
+                await client.chat([{"role": "user", "content": "x"}], [])
+            self.assertEqual(caught.exception.code, "malformed_output")
+            await client.aclose()

@@ -71,7 +71,7 @@ class CartGuardTests(unittest.IsolatedAsyncioTestCase):
     async def test_an_approval_allows_the_clicks_of_that_operation_only(self):
         guard = await self.guard_on_cart_page()
         await self.approve(guard, quantity=2)
-        for _ in range(5):  # Quantity 2 plus a few extra clicks (pickers, dialogs).
+        for _ in range(3):  # Quantity 2 plus one extra click (a dialog or picker).
             await self.run_call(guard, call("browser_click", target="e32"), page("https://shop.example/carrinho"))
         with self.assertRaises(CartBlocked):
             await self.run_call(guard, call("browser_click", target="e32"))
@@ -118,3 +118,18 @@ class CartGuardTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RepeatedApprovalTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_repeated_proposal_is_flagged_to_the_agent(self):
+        import asyncio
+        from approvals import ApprovalBroker, CartProposal
+        broker = ApprovalBroker()
+        proposal = CartProposal(shop="x", operation="add", product_name="Água", quantity=2)
+        results = []
+        for _ in range(2):
+            task = asyncio.create_task(broker.request(proposal))
+            await asyncio.sleep(0)
+            broker.decide(broker.pending.id, True)
+            results.append(await task)
+        self.assertEqual([result["repeats_approved"] for result in results], [False, True])

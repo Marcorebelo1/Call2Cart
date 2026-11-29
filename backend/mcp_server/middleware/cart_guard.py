@@ -29,7 +29,7 @@ CART_WORDS = re.compile(
     r"aumentar|diminuir|increase|decrease|quantidade|quantity", re.I)
 CART_SYMBOLS = {"+", "−", "–", "-", "×", "🗑"}
 ACTION_TOOLS = {"browser_click", "browser_type", "browser_select_option", "browser_press_key"}
-EXTRA_CLICKS = 3   # Opening a quantity picker, confirming a dialog...
+EXTRA_CLICKS = 1   # A confirmation dialog or a quantity picker.
 MESSAGE = ("Bloqueado pelo Call2Cart: alteração ao carrinho sem aprovação. Chama primeiro cart_request_approval "
            "com o produto, a operação e a quantidade desta alteração; só depois de approved podes usar este controlo.")
 

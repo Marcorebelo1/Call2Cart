@@ -1,0 +1,23 @@
+- generic [active] [ref=f1e1]:
+  - dialog "Cookies" [ref=f1e2]:
+    - paragraph [ref=f1e3]: Usamos cookies para melhorar a experiência. Pode aceitar todos ou rejeitar os opcionais.
+    - generic [ref=f1e4]:
+      - button "Aceitar todos" [ref=f1e5]
+      - button "Rejeitar opcionais" [ref=f1e6]
+  - banner [ref=f1e7]:
+    - link [ref=f1e8] [cursor=pointer]:
+      - /url: /
+      - strong [ref=f1e9]: Mercado Demo
+    - search [ref=f1e10]:
+      - searchbox "Pesquisar produtos" [ref=f1e11]
+      - button "Pesquisar" [ref=f1e12]
+    - link "Carrinho (0)" [ref=f1e13] [cursor=pointer]:
+      - /url: /carrinho
+  - main [ref=f1e14]:
+    - heading "Resultados para «leite meio-gordo»" [level=1] [ref=f1e15]
+    - paragraph [ref=f1e16]: 3 produtos
+    - generic [ref=f1e17]:
+      - article [ref=f1e18]
+      - article [ref=f1e26]
+      - article [ref=f1e34]
+  - contentinfo [ref=f1e42]: Loja fictícia de testes Call2Cart. Sem contas nem compras reais.

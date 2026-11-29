@@ -21,6 +21,10 @@ NEXT_STEPS = {
 }
 
 
+REPEAT_WARNING = ("This exact operation was already approved earlier in this task and may already be in the cart. "
+                  "Read the cart first and only click if the quantity is still missing. ")
+
+
 def approval_server() -> FastMCP:
     server = FastMCP("Call2Cart approvals")
 
@@ -62,7 +66,10 @@ def approval_server() -> FastMCP:
             result = response.json()
             if result.get("decision") not in {"approved", "rejected", "expired", "cancelled"}:
                 raise ValueError("Invalid decision")
-            return {**result, "next_step": NEXT_STEPS[result["decision"]]}
+            step = NEXT_STEPS[result["decision"]]
+            if result.get("decision") == "approved" and result.get("repeats_approved"):
+                step = REPEAT_WARNING + step
+            return {**result, "next_step": step}
         except (httpx.HTTPError, ValueError):
             raise ToolError("O serviço de aprovação não respondeu corretamente. Nenhuma alteração está autorizada.") from None
 

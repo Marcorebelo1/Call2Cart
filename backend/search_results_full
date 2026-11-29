@@ -1,0 +1,39 @@
+Found 3 matches for /Leite/:
+
+- generic [active] [ref=f1e1]:
+  - main [ref=f1e14]:
+    - generic [ref=f1e17]:
+      - article [ref=f1e18]:
+        - heading [level=3] [ref=f1e19]:
+          - link "Leite Meio-Gordo Vale 1 L" [ref=f1e20] [cursor=pointer]:
+            - /url: /produto/leite-mg-1
+        - paragraph [ref=f1e21]: 1 L
+        - paragraph [ref=f1e22]:
+
+----
+
+- generic [active] [ref=f1e1]:
+  - main [ref=f1e14]:
+    - generic [ref=f1e17]:
+      - article [ref=f1e18]:
+        - button "Adicionar ao carrinho" [ref=f1e25]
+      - article [ref=f1e26]:
+        - heading [level=3] [ref=f1e27]:
+          - link "Leite Meio-Gordo Vale Pack 6 x 1 L" [ref=f1e28] [cursor=pointer]:
+            - /url: /produto/leite-mg-6x1
+        - paragraph [ref=f1e29]: 6 x 1 L
+        - paragraph [ref=f1e30]:
+
+----
+
+- generic [active] [ref=f1e1]:
+  - main [ref=f1e14]:
+    - generic [ref=f1e17]:
+      - article [ref=f1e26]:
+        - button "Adicionar ao carrinho" [ref=f1e33]
+      - article [ref=f1e34]:
+        - heading [level=3] [ref=f1e35]:
+          - link "Leite Magro Vale 1 L" [ref=f1e36] [cursor=pointer]:
+            - /url: /produto/leite-magro-1
+        - paragraph [ref=f1e37]: 1 L
+        - paragraph [ref=f1e38]:

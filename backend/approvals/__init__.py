@@ -34,15 +34,15 @@ class CartProposal(BaseModel):
     @model_validator(mode="after")
     def coherent_operation(self):
         if self.operation != "clear" and not self.product_name:
-            raise ValueError("Identifica o produto escolhido.")
+            raise ValueError("Indica o produto escolhido em product_name (nome observado na página).")
         if self.operation in {"add", "set_quantity"} and self.quantity is None:
-            raise ValueError("Indica a quantidade proposta.")
+            raise ValueError("Indica a quantidade em quantity (número inteiro).")
         if self.operation in {"add", "remove"} and self.quantity == 0:
-            raise ValueError("Adicionar ou retirar unidades exige uma quantidade positiva.")
+            raise ValueError("Em add/remove, quantity tem de ser positiva (ou omitida em remove para retirar a linha).")
         if self.operation == "clear" and (self.product_name is not None or self.quantity is not None):
-            raise ValueError("Esvaziar refere-se a todo o carrinho, sem produto ou quantidade.")
+            raise ValueError("Em clear (esvaziar o carrinho) não indiques product_name nem quantity.")
         if self.product_url is not None and public_product_url(self.product_url) is None:
-            raise ValueError("Usa apenas um URL público do produto, sem credenciais.")
+            raise ValueError("Em product_url usa o URL absoluto e público do produto, sem credenciais.")
         return self
 
 
@@ -77,10 +77,15 @@ class ApprovalBroker:
         if approval is not None and approval.status == "pending":
             approval.status = decision
             if self.future is not None and not self.future.done():
-                self.future.set_result({"approval_id": approval.id, "decision": decision,
+                self.future.set_result({"approval_id": approval.id, "decision": decision, "repeats_approved": self.repeats(approval),
                                         "proposal": approval.proposal.model_dump(mode="json")})
             self.current = None
             self._notify()
+
+    def repeats(self, approval: Approval) -> bool:
+        """Same proposal already approved earlier in this session: the change may already be in the cart."""
+        return any(entry is not approval and entry.status == "approved" and entry.proposal == approval.proposal
+                   for entry in self.history)
 
     def expire_due(self):
         if self.current and self.clock() >= self.deadline:

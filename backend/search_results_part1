@@ -1,0 +1,47 @@
+- generic [active] [ref=f1e1] [box=0,0,1036,514]:
+  - dialog "Cookies" [ref=f1e2] [box=0,0,1036,96]:
+    - paragraph [ref=f1e3] [box=12,28,1012,19]: Usamos cookies para melhorar a experiência. Pode aceitar todos ou rejeitar os opcionais.
+    - generic [ref=f1e4] [box=12,63,1012,21]:
+      - button "Aceitar todos" [ref=f1e5] [box=12,63,94,21]
+      - button "Rejeitar opcionais" [ref=f1e6] [box=110,63,122,21]
+  - banner [ref=f1e7] [box=0,96,1036,37]:
+    - link [ref=f1e8] [cursor=pointer] [box=16,105,115,19]:
+      - /url: /
+      - strong [ref=f1e9] [box=16,105,115,18]: Mercado Demo
+    - search [ref=f1e10] [box=147,104,250,21]:
+      - searchbox "Pesquisar produtos" [ref=f1e11] [box=147,104,170,21]
+      - button "Pesquisar" [ref=f1e12] [box=321,104,75,21]
+    - link "Carrinho (0)" [ref=f1e13] [cursor=pointer] [box=412,105,85,19]:
+      - /url: /carrinho
+  - main [ref=f1e14] [box=0,133,1036,334]:
+    - heading "Resultados para «leite meio-gordo»" [level=1] [ref=f1e15] [box=16,171,1004,37]
+    - paragraph [ref=f1e16] [box=16,229,1004,19]: 3 produtos
+    - generic [ref=f1e17] [box=16,264,1004,188]:
+      - article [ref=f1e18] [box=16,264,237,188]:
+        - heading [level=3] [ref=f1e19] [box=25,291,220,43]:
+          - link "Leite Meio-Gordo Vale 1 L" [ref=f1e20] [cursor=pointer] [box=25,291,212,42]:
+            - /url: /produto/leite-mg-1
+        - paragraph [ref=f1e21] [box=25,352,220,19]: 1 L
+        - paragraph [ref=f1e22] [box=25,387,220,19]:
+          - strong [ref=f1e23] [box=25,387,44,18]: 0,89 €
+          - text: 0,89 €/L
+        - button "Adicionar ao carrinho" [ref=f1e25] [box=25,422,142,21]
+      - article [ref=f1e26] [box=265,264,237,188]:
+        - heading [level=3] [ref=f1e27] [box=274,291,220,43]:
+          - link "Leite Meio-Gordo Vale Pack 6 x 1 L" [ref=f1e28] [cursor=pointer] [box=274,291,197,42]:
+            - /url: /produto/leite-mg-6x1
+        - paragraph [ref=f1e29] [box=274,352,220,19]: 6 x 1 L
+        - paragraph [ref=f1e30] [box=274,387,220,19]:
+          - strong [ref=f1e31] [box=274,387,44,18]: 4,99 €
+          - text: 0,83 €/L
+        - button "Adicionar ao carrinho" [ref=f1e33] [box=274,422,142,21]
+      - article [ref=f1e34] [box=515,264,237,188]:
+        - heading [level=3] [ref=f1e35] [box=523,291,220,21]:
+          - link "Leite Magro Vale 1 L" [ref=f1e36] [cursor=pointer] [box=523,291,180,21]:
+            - /url: /produto/leite-magro-1
+        - paragraph [ref=f1e37] [box=523,331,220,19]: 1 L
+        - paragraph [ref=f1e38] [box=523,366,220,19]:
+          - strong [ref=f1e39] [box=523,366,44,18]: 0,85 €
+          - text: 0,85 €/L
+        - button "Adicionar ao carrinho" [ref=f1e41] [box=523,400,142,21]
+  - contentinfo [ref=f1e42] [box=0,468,1036,46]: Loja fictícia de testes Call2Cart. Sem contas nem compras reais.

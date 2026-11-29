@@ -38,9 +38,11 @@ class Metrics(Middleware):
 
     async def on_call_tool(self, context, call_next):
         async with self.lock:
-            if self.persistent and (context.message.arguments or {}).get("filename") is not None:
+            if (context.message.arguments or {}).get("filename") is not None:
+                # Results saved to files never reach the agent, and may hold page data.
                 from fastmcp.exceptions import ToolError
-                raise ToolError("A gravação de conteúdo do browser em ficheiros está desativada neste modo.")
+                raise ToolError("A gravação de conteúdo do browser em ficheiros está desativada. "
+                                "Chama a ferramenta sem filename para receber o resultado.")
             start = perf_counter()
             status, size = "exception", None
             self.record("tool_started", name=context.message.name)
