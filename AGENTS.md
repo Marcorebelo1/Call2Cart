@@ -36,7 +36,8 @@ iPhone Expo → HTTP → FastAPI (sessions/run.py)
 ## Segurança e limites
 
 - Sem checkout, pagamentos ou submissão de encomendas; o servidor MCP bloqueia-os por código. Alterações a um carrinho real precisam de aprovação explícita de cada operação (na app, ou no script de smoke que decide pela API).
-- Testes em lojas reais: o utilizador autorizou o Claude a correr `tests/smoke/use_cases.py` no Continente, no Auchan e no Pingo Doce, no perfil dedicado, cujos carrinhos são só de testes e podem ser esvaziados. Benchmarks para relatório são feitos pelo utilizador, com ele como human-in-the-loop.
+- Testes em lojas reais: o utilizador autorizou o Claude a correr `tests/smoke/use_cases.py` no Continente, no Auchan e no Pingo Doce, no perfil dedicado, cujos carrinhos são só de testes e podem ser esvaziados. O benchmark automático (aprovações automáticas, declaradas como tal) usa a versão congelada `benchmark-v1` (ver `backend/docs/history/BENCHMARK_V1.md`); o benchmark com human-in-the-loop é feito pelo utilizador na app.
+- Versão congelada: não alterar prompts, limites, loop ou servidor MCP para melhorar o resultado de um modelo; uma falha do modelo regista-se como limite. Só se corrigem erros do próprio sistema, depois de explicados ao utilizador e aceites por ele, numa nova versão (`benchmark-v2`) que fica identificada nos resultados.
 - Login manual no perfil dedicado, fora do repositório. Passwords, cookies e credenciais de conta ficam fora do LLM, logs e Git. Preservar perfis, histórico, `.env`, `.venv` e modelos locais.
 - Token de acesso à API só no ambiente do backend e em memória no mobile; nunca em `EXPO_PUBLIC_*`, histórico ou prompts. Segredo interno de aprovação é temporário por tarefa e só vai ao MCP.
 - Os logs guardam páginas completas e raciocínio para diagnóstico: são locais, redigidos e privados; não os versionar nem partilhar sem revisão.
