@@ -88,18 +88,21 @@ def shows_change(proposal, before: list[str], after: list[str]) -> bool:
     """The page readings themselves show the approved change, not just the agent's claim.
 
     before/after: casefolded readings (snapshots, find results) taken before the
-    first action of the operation, and after it inside its approval window. Removing a whole line
-    must be read on the same page where the product was seen; a different page
-    that simply lacks the product proves nothing.
+    first action of the operation, and after it inside its approval window. A
+    line that disappears must be read on the same page where the product was
+    seen; a different page that simply lacks the product proves nothing.
+    Removing units may also empty the line (removing 1 of 1).
     """
     if not after:
         return False
     if proposal.operation == "clear":
         return any(EMPTY_CART.search(text) for text in after)
-    if proposal.operation == "remove" and proposal.quantity is None:
+    if proposal.operation == "remove":
         pages = {page_of(text) for text in before if mentions(text, proposal.product_name)}
         last = after[-1]
-        return page_of(last) in pages - {None} and not mentions(last, proposal.product_name)
+        gone = page_of(last) in pages - {None} and not mentions(last, proposal.product_name)
+        if proposal.quantity is None or gone:
+            return gone
     return any(mentions(text, proposal.product_name) for text in after)
 
 

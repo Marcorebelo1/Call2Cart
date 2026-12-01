@@ -127,6 +127,8 @@ class ShoppingResultTests(unittest.TestCase):
         self.assertEqual(changes("add", 1, 1, {}), [])
         self.assertEqual(len(changes("clear", None, 0, EMPTY)), 1)
         self.assertEqual(len(changes("remove", None, 0, GONE)), 1)
+        self.assertEqual(len(changes("remove", 1, 0, GONE)), 1)  # Removing 1 of 1 empties the line.
+        self.assertEqual(changes("remove", 1, 0, home), [])
 
     def test_unknown_or_duplicated_approval_cannot_be_reused(self):
         self.assertEqual(result_lists(output(identity="other"), [entry()], self.links, self.windows, calls(), readings())[1], [])
