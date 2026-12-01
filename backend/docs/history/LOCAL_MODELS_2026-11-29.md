@@ -70,6 +70,23 @@ Os casos correram por ordem sobre o mesmo carrinho de testes, com aprovações a
 
 Tempo total: Codex cerca de 12 min, qwen3.5 cerca de 75 min. O Codex confirmou depois que o carrinho estava vazio, por isso o clear do qwen3.5 resultou mesmo sem verificação. No fim, o carrinho de testes ficou vazio (confirmado pelo Codex).
 
+### gemma4:12b no Continente
+
+Execução no mesmo dia, a partir do carrinho vazio. Durou cerca de 85 min.
+
+| Caso | Resultado |
+|---|---|
+| precos | ok 147 s (o mesmo azeite biológico DOP, 8,79 €) |
+| ver_carrinho | resposta certa ("vazio"), mas por palpite. Clicou em "My Account" (foi parar a dados pessoais), nunca abriu o carrinho e concluiu que estava vazio "for a guest". |
+| adicionar | falha 589 s: 5 aprovações para 1 leite (dois produtos diferentes), nada verificado |
+| unidades | timeout 905 s: aprovou `set_quantity` 8 e depois 2 |
+| lista | timeout 905 s: pediu duas vezes a água |
+| reduzir | falha 772 s: três `set_quantity` 17 sem verificação |
+| remover | timeout 903 s |
+| esvaziar | ok 573 s, clear verificado (quantidade final 0) |
+
+Repete aprovações como se a aprovação fosse a ação e não consegue verificar o carrinho porque não o encontra. O carrinho de testes acabou vazio e verificado.
+
 Observações:
 - **Carrinho sem nome acessível.** O ícone do carrinho no Continente é `generic [cursor=pointer]` sem texto, ao lado de "My Account". O qwen3.5 procurou «carrinho», adivinhou URLs (410) e gastou a maior parte do tempo nisto. O Codex encontrou-o. É um limite do modelo: o guia não deve ter seletores da loja.
 - **Quantidade mínima.** A água de 1,5 L tem mínimo de 6 unidades no Continente. Os casos `unidades`, `lista` e `reduzir` não são realizáveis literalmente nesta loja. O Codex explicou-o; o qwen3.5 descreveu mal o que fez.
