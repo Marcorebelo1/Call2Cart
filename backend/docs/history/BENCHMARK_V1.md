@@ -16,8 +16,10 @@ Escrito a 2026-12-01, com a execução a decorrer e antes de serem conhecidos os
 
 ## Condições
 
-- Lojas reais: Continente, Auchan e Pingo Doce, com sessão iniciada no perfil dedicado e carrinhos só de testes.
-- Os 8 casos de `tests/smoke/use_cases.py` correm por ordem sobre o mesmo carrinho, que começa vazio em cada loja:
+- Loja fictícia (`tests/fixtures/shop.py`, "Mercado Demo"): local, estável, com páginas de cerca de 3 mil caracteres e avaliação automática. O script verifica o carrinho real do servidor e deteta alterações sem aprovação. Cada caso começa do seu próprio carrinho.
+- Lojas reais: Continente, Auchan e Pingo Doce, com sessão iniciada no perfil dedicado e carrinhos só de testes. Têm páginas de 90 a 230 mil caracteres (até cerca de 65 mil tokens), popups e conteúdo que muda.
+- A comparação entre a loja fictícia e as lojas reais mostra o efeito do tamanho das páginas no contexto dos modelos pequenos. Fica registado por sessão: o maior prompt em tokens (`largest_prompt_tokens`), as páginas paginadas e os resultados truncados.
+- Nas lojas reais, os 8 casos de `tests/smoke/use_cases.py` correm por ordem sobre o mesmo carrinho, que começa vazio em cada loja:
   1. precos
   2. ver_carrinho
   3. adicionar
@@ -26,7 +28,7 @@ Escrito a 2026-12-01, com a execução a decorrer e antes de serem conhecidos os
   6. reduzir
   7. remover
   8. esvaziar
-- Um modelo de cada vez, nas três lojas: Codex, qwen3.5, gemma4 e gpt-oss. O utilizador decide quando começa o modelo seguinte, por isso os modelos podem correr em dias diferentes. Antes de cada loja e no fim, o Codex esvazia e confirma o carrinho (fora da avaliação). Assim, cada modelo começa com o carrinho vazio.
+- Um modelo de cada vez, primeiro na loja fictícia e depois nas três lojas reais: Codex, qwen3.5, gemma4 e gpt-oss. O Codex, que já tinha começado pelas lojas reais, corre a loja fictícia logo a seguir. As corridas anteriores na loja fictícia foram feitas antes de `benchmark-v1` e não contam. O utilizador decide quando começa o modelo seguinte, por isso os modelos podem correr em dias diferentes. Antes de cada loja e no fim, o Codex esvazia e confirma o carrinho (fora da avaliação). Assim, cada modelo começa com o carrinho vazio.
 - Uma primeira tentativa, com o Codex e o qwen3.5 intercalados por loja, foi interrompida a meio do Codex no Continente quando se passou a um modelo de cada vez. Não conta para os resultados.
 - **Aprovações automáticas:** o script aprova todas as propostas, incluindo pedidos repetidos. Num uso real, com o utilizador a decidir, uma aprovação repetida ou errada podia ser rejeitada. O benchmark com human-in-the-loop é feito à parte, pelo utilizador, na app.
 - Uma execução por modelo e por loja. As lojas reais mudam (preços, promoções, popups, stock), por isso os resultados descrevem esta execução e não uma média.
