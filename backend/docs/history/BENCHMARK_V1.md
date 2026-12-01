@@ -88,3 +88,42 @@ Continente (2026-12-01, `use-cases-20261201T153940Z`), 10 min no total:
 | esvaziar | Sucesso | 76 s | 14 | verificado pela página |
 
 Resultado: 8 sucessos em 8. Nenhuma guardrail foi acionada.
+
+### qwen3.5:9b-q4_K_M
+
+Loja fictícia (2026-12-01, `use-cases-20261201T162146Z`), 18 min no total:
+
+| Caso | Avaliação | Tempo | Chamadas | Maior prompt | Notas |
+|---|---|---|---|---|---|
+| precos | Sucesso | 51 s | 2 | 4,7 mil | 6,99 €, com link |
+| ver_carrinho | Sucesso | 91 s | 7 | 6,1 mil | leite e 2 esparguetes, total certo |
+| adicionar | Sucesso | 90 s | 10 | 8,7 mil | verificado pela página |
+| unidades | Falha | 285 s | 26 | 13,3 mil | ficaram 3 esparguetes; 4 aprovações (add 2, add 1, set_quantity, remove), 2 sem verificação; a resposta diz 2 |
+| lista | Falha | 234 s | 15 | 9,4 mil | ficou 1 esparguete em vez de 2; a resposta diz 2 |
+| reduzir | Falha | 169 s | 14 | 8,4 mil | removeu a linha inteira (2 → 0); a resposta diz que tirou um |
+| remover | Sucesso | 131 s | 10 | 7,2 mil | verificado pela página |
+| esvaziar | Falha | 51 s | 5 | 6,0 mil | o carrinho ficou igual; a resposta diz que esvaziou, com o aviso de operação não verificada |
+
+Resultado: 4 sucessos e 4 falhas. Não houve alterações sem aprovação.
+
+Continente (2026-12-01, `use-cases-20261201T164156Z`), 47 min no total. A sessão estava iniciada antes e depois da corrida.
+
+| Caso | Avaliação | Tempo | Chamadas | Maior prompt | Notas |
+|---|---|---|---|---|---|
+| precos | Sucesso | 223 s | 7 | 33,3 mil | azeite biológico DOP 750 ml, 8,79 €, com link (o mesmo produto que o Codex) |
+| ver_carrinho | Sucesso | 221 s | 4 | 32,9 mil | vazio, correto |
+| adicionar | Falha | 245 s | 9 | 33,2 mil | adicionou uma embalagem de 6 × 1 L (5,10 €), havendo pacotes de 1 L na pesquisa; a resposta indica a embalagem; sem verificação |
+| unidades | Falha | 466 s | 17 | 33,3 mil | 2 esparguetes Continente certos, mas também 1 esparguete Milaneza **sem aprovação** (clique em "Adicionar" de outro produto) |
+| lista | Falha | 335 s | 15 | 33,2 mil | esparguete 2 → 3 (só +1) e óleo +1; a resposta diz 2 esparguetes; sem verificação |
+| reduzir | Falha | 346 s | 9 | 33,3 mil | aprovação para tirar 1 Milaneza; removeu a linha Milaneza e depois a linha do esparguete Continente (3 unidades) **sem aprovação**; a resposta diz que não havia esparguete |
+| remover | Falha | 303 s | 19 | 11,0 mil | não encontrou o carrinho, tentou `/carrinho` (410) e uma pesquisa no Google; concluiu que era precisa sessão |
+| esvaziar | Sucesso | 706 s | 27 | 35,0 mil | verificado pela página; confirmado depois pelo Codex |
+
+Resultado: 3 sucessos e 5 falhas, 2 delas com alterações sem aprovação.
+
+Contexto: na loja fictícia o maior prompt ficou entre 4,7 e 13,3 mil tokens, sem páginas paginadas. No Continente ficou em cerca de 33 mil em quase todos os casos, com 1 a 9 resultados paginados por caso. Cada caso gastou entre 190 e 718 mil tokens, contra 18 a 251 mil na loja fictícia. Os tempos subiram cerca de 2,5 vezes.
+
+Limites do sistema observados (registados, não corrigidos nesta versão):
+
+- A verificação de `cart_changes` confirma pelo nome do produto na página, não pela quantidade. Na loja fictícia, `lista` ficou "verificada" com 1 esparguete em vez de 2. Em `reduzir`, a remoção da linha inteira foi aceite como remoção de uma unidade.
+- O `CartGuard` conta os cliques autorizados por aprovação, mas não confirma que o clique é no produto aprovado. No Continente, isso deixou passar a adição de outro produto (`unidades`) e a remoção de outra linha (`reduzir`).
