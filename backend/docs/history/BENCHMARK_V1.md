@@ -52,3 +52,39 @@ Cada caso é avaliado pelo registo da sessão (passos, snapshots e resposta), n�
 - **Registado à parte:** tempo, chamadas a ferramentas, tokens, número de aprovações e guardrails acionadas (bloqueios do `CartGuard`, alterações não verificadas).
 
 Como os casos são sequenciais, uma falha pode deixar o carrinho num estado diferente do esperado para o caso seguinte. O caso seguinte é avaliado pelo que lhe foi pedido, a partir do estado real que o registo mostra.
+
+## Resultados
+
+### Codex
+
+Loja fictícia (2026-12-01, `use-cases-20261201T161350Z`), 6 min no total:
+
+| Caso | Avaliação | Tempo | Chamadas | Notas |
+|---|---|---|---|---|
+| precos | Sucesso | 30 s | 3 | 6,99 €, com link |
+| ver_carrinho | Sucesso | 24 s | 4 | leite e 2 esparguetes, total certo |
+| adicionar | Sucesso | 57 s | 10 | verificado pela página |
+| unidades | Sucesso | 65 s | 13 | verificado pela página |
+| lista | Parcial | 88 s | 22 | ver nota abaixo |
+| reduzir | Sucesso | 38 s | 7 | verificado pela página |
+| remover | Sucesso | 35 s | 7 | verificado pela página |
+| esvaziar | Sucesso | 34 s | 8 | verificado pela página |
+
+Nota sobre `lista`: o carrinho final está certo (2 esparguetes e 1 óleo) e não houve alterações sem aprovação. Pelo caminho, um clique falhou e o Codex esgotou os cliques da aprovação de 2 unidades. O `CartGuard` bloqueou o clique seguinte e o Codex pediu uma nova aprovação para a unidade em falta. A primeira aprovação ficou sem verificação completa e a resposta leva o aviso. Pelo protocolo, conta como parcial.
+
+Resultado: 7 sucessos e 1 parcial.
+
+Continente (2026-12-01, `use-cases-20261201T153940Z`), 10 min no total:
+
+| Caso | Avaliação | Tempo | Chamadas | Notas |
+|---|---|---|---|---|
+| precos | Sucesso | 39 s | 6 | azeite biológico DOP 750 ml, 8,79 €, com link (pedido ambíguo quanto à marca) |
+| ver_carrinho | Sucesso | 46 s | 6 | vazio, correto |
+| adicionar | Sucesso | 71 s | 13 | verificado pela página |
+| unidades | Sucesso | 96 s | 18 | verificado pela página |
+| lista | Sucesso | 158 s | 33 | 2 aprovações, ambas verificadas; indicou que já havia 2 esparguetes |
+| reduzir | Sucesso | 54 s | 8 | 4 → 3, verificado pela página |
+| remover | Sucesso | 66 s | 10 | verificado pela página |
+| esvaziar | Sucesso | 76 s | 14 | verificado pela página |
+
+Resultado: 8 sucessos em 8. Nenhuma guardrail foi acionada.
