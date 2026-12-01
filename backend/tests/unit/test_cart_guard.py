@@ -54,6 +54,9 @@ class CartGuardTests(unittest.IsolatedAsyncioTestCase):
         labels = element_labels(CART_PAGE)
         self.assertEqual(labels["e36"], ["Remover Leite Vale 1 L", "Remover"])
         self.assertEqual(labels["e33"], ["", "+"])
+        # A container line never swallows the next element; attributes may sit before the inline text.
+        real = element_labels('- generic [ref=e1]:\n  - button [ref=e2]: Remover\n- button "D" [ref=e3] [cursor=pointer]: −')
+        self.assertEqual(real, {"e1": ["", ""], "e2": ["", "Remover"], "e3": ["D", "−"]})
 
     async def test_cart_controls_need_an_approval_and_other_controls_do_not(self):
         guard = await self.guard_on_cart_page()
@@ -96,8 +99,27 @@ class CartGuardTests(unittest.IsolatedAsyncioTestCase):
         guard = await self.guard_on_cart_page()
         await self.approve(guard)
         await self.run_call(guard, call("browser_click", target="e20"), page("https://shop.example/produto/leite"))
-        await self.run_call(guard, call("browser_click", target="e99", element="Adicionar ao carrinho"),
-                            page("https://shop.example/produto/leite"))
+        await self.run_call(guard, call("browser_snapshot"),
+                            text('- Page URL: https://shop.example/produto/leite\n- button "Adicionar ao carrinho" [ref=e99]'))
+        await self.run_call(guard, call("browser_click", target="e99"), page("https://shop.example/produto/leite"))
+
+    async def test_targets_must_be_references_from_the_latest_reading(self):
+        guard = await self.guard_on_cart_page()
+        await self.approve(guard)
+        for target in ("button.remove", "#minicart", "e999"):
+            with self.assertRaises(CartBlocked) as blocked:
+                await self.run_call(guard, call("browser_click", target=target))
+            self.assertEqual(blocked.exception.reason, "unknown_target")
+            self.assertNotIn("Bloqueado", str(blocked.exception))  # Not a cart violation, just an invalid call.
+
+    async def test_hints_count_as_part_of_the_name(self):
+        guard = CartGuard()
+        await self.run_call(guard, call("browser_snapshot"), text(
+            "- generic [ref=e5] [cursor=pointer] [hint: minicart cart]\n"
+            "- generic [ref=e6] [cursor=pointer] [hint: increase quantity]"))
+        await self.run_call(guard, call("browser_click", target="e5"))  # Opening the cart changes nothing.
+        with self.assertRaises(CartBlocked):
+            await self.run_call(guard, call("browser_click", target="e6"))
 
     async def test_navigating_to_the_product_after_approval_is_fine(self):
         # Codex approves on the results page, then opens the search URL again before clicking.

@@ -13,6 +13,7 @@ from fastmcp.server.transforms import Visibility
 from mcp_server.browser.profile import BROWSING_TOOLS, browser_arguments, prepare_profile_directory, profile_directory
 from mcp_server.middleware.cart_guard import CartGuard
 from mcp_server.middleware.checkout_guard import CheckoutGuard
+from mcp_server.middleware.control_hints import ControlHints
 from mcp_server.middleware.tool_metrics import Metrics
 from mcp_server.proxy import build_playwright_client
 from mcp_server.tools.cart_approval import approval_server
@@ -49,7 +50,8 @@ async def main(output_dir: Path, cli: Path | None, package: str, *, mode: str = 
                 proxy.add_transform(Visibility(True, names=BROWSING_TOOLS | {"cart_request_approval"}, components={"tool"}))
             proxy.add_middleware(metrics)
             proxy.add_middleware(CheckoutGuard())
-            proxy.add_middleware(CartGuard())
+            proxy.add_middleware(CartGuard(client))
+            proxy.add_middleware(ControlHints(client))  # Innermost: the guards read the hints too.
             metrics.record("proxy_starting")
             try:
                 await proxy.run_async(transport="stdio", show_banner=False)

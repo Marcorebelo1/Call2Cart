@@ -36,6 +36,7 @@ CATALOG = {item.id: item for item in (
     Item("leite-magro-1", "Leite Magro Vale 1 L", "1 L", 0.85, "0,85 €/L"),
     Item("arroz-agulha-1", "Arroz Agulha Lezíria 1 kg", "1 kg", 1.29, "1,29 €/kg"),
     Item("massa-esparguete-05", "Esparguete Trigo Bom 500 g", "500 g", 0.99, "1,98 €/kg"),
+    Item("massa-esparguete-1", "Esparguete Trigo Bom 1 kg", "1 kg", 1.79, "1,79 €/kg"),
     Item("cafe-moido-250", "Café Moído Torra 250 g", "250 g", 3.49, "13,96 €/kg"),
 )}
 
@@ -49,7 +50,7 @@ def normalized(text: str) -> str:
     return "".join(character for character in plain if not unicodedata.combining(character))
 
 
-STOP_WORDS = {"de", "da", "do", "das", "dos", "com", "sem", "para", "e", "um", "uma", "litro", "litros", "garrafa", "garrafas", "pacote"}
+STOP_WORDS = {"de", "da", "do", "das", "dos", "com", "sem", "para", "e", "um", "uma", "litro", "litros", "garrafa", "garrafas", "pacote", "pacotes"}
 
 
 def search(query: str) -> list[Item]:
@@ -110,7 +111,9 @@ def layout(state: ShopState, title: str, body: str) -> bytes:
 <style>{STYLE}</style></head><body>{banner}
 <header><a href="/"><strong>Mercado Demo</strong></a>
 <form method="get" action="/pesquisa" role="search"><input name="q" type="search" placeholder="Pesquisar produtos" aria-label="Pesquisar produtos">
-<button>Pesquisar</button></form><a href="/carrinho">Carrinho ({count})</a></header>
+<button>Pesquisar</button></form>
+<div class="header-minicart" data-count="{count}" style="cursor:pointer" onclick="location.href='/carrinho'">
+<svg class="icon-cart" width="24" height="24" aria-hidden="true"><rect width="24" height="24"/></svg></div></header>
 <main>{body}</main><footer>Loja fictícia de testes Call2Cart. Sem contas nem compras reais.</footer></body></html>"""
     return page.encode("utf-8")
 

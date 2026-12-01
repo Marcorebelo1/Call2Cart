@@ -44,6 +44,7 @@ class Job:
         self.result = None
         self.error_code = None
         self.links = ObservedLinks()
+        self.readings: dict[str, str] = {}  # Page texts after cart actions are checked, not trusted.
         self.approval_windows = {}
         self.cart_changes = []
         self.cancel = asyncio.Event()
@@ -160,6 +161,8 @@ class Job:
                                       "duration_ms": duration_ms})
         if ok and tool.startswith("browser_") and result:
             self.links.collect_text(result)
+        if ok and tool in {"browser_snapshot", "browser_find"} and isinstance(result, str):
+            self.readings[call_id] = result.casefold()
 
     # --- Result ------------------------------------------------------------------------
 
@@ -168,7 +171,8 @@ class Job:
         if outcome.result is None:
             return outcome.answer
         self.report.products, self.cart_changes = result_lists(
-            outcome.result, self.approvals.history, self.links, self.approval_windows, self.metrics["tools"])
+            outcome.result, self.approvals.history, self.links, self.approval_windows, self.metrics["tools"],
+            self.readings)
         return outcome.result.answer + self.unverified_note()
 
     def unverified_note(self) -> str:

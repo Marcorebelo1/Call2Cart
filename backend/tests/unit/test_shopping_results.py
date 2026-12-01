@@ -37,9 +37,22 @@ def output(identity="approval-a", quantity_after=1, verified=True):
                                          "quantity_after": quantity_after, "product_url": URL}])
 
 
+CART = "https://shop.example/carrinho"
+
+
 def calls():
-    return [{"tool": "browser_click", "status": "completed", "started_ms": 20, "finished_ms": 30},
-            {"tool": "browser_snapshot", "status": "completed", "started_ms": 40, "finished_ms": 50}]
+    return [{"id": "s0", "tool": "browser_snapshot", "status": "completed", "started_ms": 5, "finished_ms": 8},
+            {"id": "c1", "tool": "browser_click", "status": "completed", "started_ms": 20, "finished_ms": 30},
+            {"id": "s1", "tool": "browser_snapshot", "status": "completed", "started_ms": 40, "finished_ms": 50}]
+
+
+def readings(after="- leite observado · quantidade 1", before="- leite observado · quantidade 2"):
+    """Casefolded page texts: the cart before the click (s0) and after it (s1)."""
+    return {"s0": f"page url: {CART}\n{before}", "s1": f"page url: {CART}\n{after}"}
+
+
+EMPTY = readings(after="o seu carrinho está vazio")
+GONE = readings(after="- água serra · quantidade 2")
 
 
 class ShoppingResultTests(unittest.TestCase):
@@ -73,39 +86,53 @@ class ShoppingResultTests(unittest.TestCase):
         self.assertEqual([(p.name, p.url) for p in products], [("Leite observado", URL)])
 
     def test_add_uses_approved_product_and_quantity_with_post_action_observation(self):
-        products, changes = result_lists(output(quantity_after=3), [entry(quantity=2)], self.links, self.windows, calls())
+        products, changes = result_lists(output(quantity_after=3), [entry(quantity=2)], self.links, self.windows, calls(), readings())
         self.assertEqual(len(products), 1)
         self.assertEqual((changes[0].name, changes[0].quantity, changes[0].quantity_after, changes[0].url),
                          ("Leite observado", 2, 3, URL))
 
     def test_approval_alone_rejection_expiration_and_uncertainty_never_become_success(self):
         for status in ["rejected", "expired", "cancelled", "pending"]:
-            self.assertEqual(result_lists(output(), [entry(status=status)], self.links, self.windows, calls())[1], [])
-        self.assertEqual(result_lists(output(verified=False), [entry()], self.links, self.windows, calls())[1], [])
+            self.assertEqual(result_lists(output(), [entry(status=status)], self.links, self.windows, calls(), readings())[1], [])
+        self.assertEqual(result_lists(output(verified=False), [entry()], self.links, self.windows, calls(), readings())[1], [])
         self.assertEqual(result_lists(output(), [entry()], self.links, self.windows, [])[1], [])
         self.assertEqual(result_lists(output(), [entry()], self.links, {}, calls())[1], [])
 
     def test_snapshot_before_mutation_or_after_next_proposal_is_not_confirmation(self):
-        self.assertEqual(result_lists(output(), [entry()], self.links, self.windows, calls()[::-1][:1])[1], [])
-        self.assertEqual(result_lists(output(), [entry()], self.links, {"approval-a": {"approved": 10, "end": 35}}, calls())[1], [])
-        before = [dict(calls()[0]), {**calls()[1], "started_ms": 15, "finished_ms": 16}]
-        self.assertEqual(result_lists(output(), [entry()], self.links, self.windows, before)[1], [])
+        self.assertEqual(result_lists(output(), [entry()], self.links, self.windows, calls()[::-1][:1], readings())[1], [])
+        self.assertEqual(result_lists(output(), [entry()], self.links, {"approval-a": {"approved": 10, "end": 35}}, calls(), readings())[1], [])
+        before = [dict(calls()[1]), {**calls()[2], "started_ms": 15, "finished_ms": 16}]
+        self.assertEqual(result_lists(output(), [entry()], self.links, self.windows, before, readings())[1], [])
 
     def test_remove_quantity_change_and_clear_are_distinct_verified_operations(self):
         for operation, quantity, after in [("remove", None, 0), ("remove", 1, 2), ("set_quantity", 3, 3), ("clear", None, 0)]:
-            changes = result_lists(output(quantity_after=after), [entry(operation, quantity)], self.links, self.windows, calls())[1]
+            seen = EMPTY if operation == "clear" else GONE if (operation, quantity) == ("remove", None) else readings()
+            changes = result_lists(output(quantity_after=after), [entry(operation, quantity)], self.links, self.windows, calls(), seen)[1]
             self.assertEqual(changes[0].operation, operation)
             if operation == "clear":
                 self.assertIsNone(changes[0].name)
                 self.assertIsNone(changes[0].url)
         for operation, quantity in [("remove", None), ("set_quantity", 3), ("clear", None)]:
-            self.assertEqual(result_lists(output(quantity_after=2), [entry(operation, quantity)], self.links, self.windows, calls())[1], [])
+            self.assertEqual(result_lists(output(quantity_after=2), [entry(operation, quantity)], self.links, self.windows, calls(), readings())[1], [])
+
+    def test_the_agent_claim_needs_the_page_to_show_the_change(self):
+        def changes(operation, quantity, after, seen):
+            return result_lists(output(quantity_after=after), [entry(operation, quantity)], self.links, self.windows, calls(), seen)[1]
+        # Reading a page that never shows the product or an empty cart confirms nothing.
+        home = {"s0": f"page url: {CART}\n- leite observado", "s1": "page url: https://shop.example/\n- promoções"}
+        self.assertEqual(changes("add", 1, 1, home), [])
+        self.assertEqual(changes("clear", None, 0, home), [])
+        self.assertEqual(changes("remove", None, 0, home), [])  # Product missing, but on another page.
+        self.assertEqual(changes("remove", None, 0, readings()), [])  # Product still on the cart page.
+        self.assertEqual(changes("add", 1, 1, {}), [])
+        self.assertEqual(len(changes("clear", None, 0, EMPTY)), 1)
+        self.assertEqual(len(changes("remove", None, 0, GONE)), 1)
 
     def test_unknown_or_duplicated_approval_cannot_be_reused(self):
-        self.assertEqual(result_lists(output(identity="other"), [entry()], self.links, self.windows, calls())[1], [])
+        self.assertEqual(result_lists(output(identity="other"), [entry()], self.links, self.windows, calls(), readings())[1], [])
         result = output()
         result.cart_changes.append(result.cart_changes[0])
-        self.assertEqual(len(result_lists(result, [entry()], self.links, self.windows, calls())[1]), 1)
+        self.assertEqual(len(result_lists(result, [entry()], self.links, self.windows, calls(), readings())[1]), 1)
 
 
 class ShoppingResultIntegrationTests(unittest.IsolatedAsyncioTestCase):

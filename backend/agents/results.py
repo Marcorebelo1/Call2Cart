@@ -67,8 +67,47 @@ def decode_result(text: str) -> ShoppingResult | None:
     return ShoppingResult.model_validate(json.loads(text))
 
 
+# Generic words a page uses for an empty cart (Portuguese and English), never a shop's own text.
+EMPTY_CART = re.compile(r"vazi[oa]|\bempty\b|sem (produtos|artigos)|n[ãa]o (tem|há|existem) (produtos|artigos)|"
+                        r"\b0 (artigos|produtos|itens|items)\b", re.I)
+PAGE_URL = re.compile(r"Page URL:\s*(\S+)", re.I)
+
+
+def mentions(text: str, name: str | None) -> bool:
+    """Every word of the approved product name appears in a page reading."""
+    words = [word for word in re.findall(r"\w+", (name or "").casefold()) if len(word) > 2]
+    return bool(words) and all(word in text for word in words)
+
+
+def page_of(text: str) -> str | None:
+    match = PAGE_URL.search(text)
+    return match.group(1) if match else None
+
+
+def shows_change(proposal, before: list[str], after: list[str]) -> bool:
+    """The page readings themselves show the approved change, not just the agent's claim.
+
+    before/after: casefolded readings (snapshots, find results) taken before the
+    first action of the operation, and after it inside its approval window. Removing a whole line
+    must be read on the same page where the product was seen; a different page
+    that simply lacks the product proves nothing.
+    """
+    if not after:
+        return False
+    if proposal.operation == "clear":
+        return any(EMPTY_CART.search(text) for text in after)
+    if proposal.operation == "remove" and proposal.quantity is None:
+        pages = {page_of(text) for text in before if mentions(text, proposal.product_name)}
+        last = after[-1]
+        return page_of(last) in pages - {None} and not mentions(last, proposal.product_name)
+    return any(mentions(text, proposal.product_name) for text in after)
+
+
 def result_lists(result: ShoppingResult, approvals: list, links: ObservedLinks,
-                 windows: dict[str, dict], tools: list[dict]) -> tuple[list[Product], list[CartChange]]:
+                 windows: dict[str, dict], tools: list[dict],
+                 readings: dict[str, str] | None = None) -> tuple[list[Product], list[CartChange]]:
+    """readings: tool call id -> casefolded page text of each snapshot/find result."""
+    readings = readings or {}
     products, changes, seen_urls, seen_approvals = [], [], set(), set()
     for product in result.products:
         url = links.known(product.url)
@@ -85,10 +124,15 @@ def result_lists(result: ShoppingResult, approvals: list, links: ObservedLinks,
             continue
         calls = [tool for tool in tools if tool["status"] == "completed" and start <= tool["started_ms"] < end]
         mutations = [tool for tool in calls if tool["tool"] in {"browser_click", "browser_type", "browser_press_key", "browser_select_option"}]
-        observed = any(tool["tool"] in {"browser_snapshot", "browser_find"} and
-                       any(action["finished_ms"] <= tool["started_ms"] for action in mutations) for tool in calls)
+        first = min((action["finished_ms"] for action in mutations), default=None)
+        def read(pool):
+            return [tool for tool in pool if tool["status"] == "completed" and tool.get("id") in readings
+                    and tool["tool"] in {"browser_snapshot", "browser_find"}]
+        # The product is usually read on the cart page before asking for approval.
+        before = [readings[tool["id"]] for tool in read(tools) if first is not None and tool["started_ms"] < first]
+        after = [readings[tool["id"]] for tool in read(calls) if first is not None and tool["started_ms"] >= first]
         proposal = entry.proposal
-        if not observed:
+        if not shows_change(proposal, before, after):
             continue
         if proposal.operation == "set_quantity" and change.quantity_after != proposal.quantity:
             continue

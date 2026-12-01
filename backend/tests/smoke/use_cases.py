@@ -31,7 +31,8 @@ from tests.fixtures.shop import local_shop
 from tests.support.http_server import local_server
 
 
-STORES = {"continente": "no Continente (continente.pt)", "auchan": "no Auchan (auchan.pt)"}
+STORES = {"continente": "no Continente (continente.pt)", "auchan": "no Auchan (auchan.pt)",
+          "pingodoce": "no Pingo Doce (pingodoce.pt)"}
 
 
 @dataclass(frozen=True)
@@ -65,16 +66,17 @@ CASES = {
                    both(unchanged, lambda b, a, m, answer: None if "6,99" in answer else "preço 6,99 € em falta")),
     "ver_carrinho": Case("O que tenho no carrinho {store}?",
                          both(unchanged, lambda b, a, m, answer: None if "Leite" in answer else "artigos do carrinho em falta"),
-                         {"leite-mg-1": 1, "agua-serra-15": 2}),
+                         {"leite-mg-1": 1, "massa-esparguete-05": 2}),
     "adicionar": Case("Adiciona um pacote de leite meio-gordo de 1 litro ao carrinho {store}.", added("leite-mg-1", 1)),
-    "unidades": Case("Adiciona duas garrafas de água de 1,5 litros ao carrinho {store}.", added("agua-serra-15", 2)),
-    "lista": Case("Adiciona ao carrinho {store}: duas garrafas de água de 1,5 litros e uma garrafa de óleo alimentar de girassol de 1 litro.",
-                  both(added("agua-serra-15", 2), added("oleo-girassol-1", 1))),
-    "reduzir": Case("Tira uma das garrafas de água de 1,5 litros do carrinho {store}.", added("agua-serra-15", -1),
-                    {"agua-serra-15": 2, "leite-mg-1": 1}),
+    # Spaghetti, not water: real stores sell 1,5 L water only in packs of 6.
+    "unidades": Case("Adiciona dois pacotes de esparguete de 500 g ao carrinho {store}.", added("massa-esparguete-05", 2)),
+    "lista": Case("Adiciona ao carrinho {store}: dois pacotes de esparguete de 500 g e uma garrafa de óleo alimentar de girassol de 1 litro.",
+                  both(added("massa-esparguete-05", 2), added("oleo-girassol-1", 1))),
+    "reduzir": Case("Tira um dos pacotes de esparguete de 500 g do carrinho {store}.", added("massa-esparguete-05", -1),
+                    {"massa-esparguete-05": 2, "leite-mg-1": 1}),
     "remover": Case("Remove o leite do carrinho {store}.",
-                    lambda b, a, m, answer: None if "leite-mg-1" not in a and a.get("agua-serra-15") == 2
-                    else f"esperado só a água (2), observado {a}", {"leite-mg-1": 1, "agua-serra-15": 2}),
+                    lambda b, a, m, answer: None if "leite-mg-1" not in a and a.get("massa-esparguete-05") == 2
+                    else f"esperado só o esparguete (2), observado {a}", {"leite-mg-1": 1, "massa-esparguete-05": 2}),
     "esvaziar": Case("Esvazia o carrinho {store}.", lambda b, a, m, answer: None if not a else f"carrinho ainda tem {a}",
                      {"leite-mg-1": 1, "oleo-girassol-1": 1}),
 }
