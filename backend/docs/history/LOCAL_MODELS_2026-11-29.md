@@ -53,6 +53,31 @@ O gemma4 seguiu o mesmo padrão até ao timeout. O gpt-oss usou "Remover" em vez
 - qwen3:8b: inventou um preço, tratou a aprovação como se fosse a ação e falha a planear. Deixou de ser otimizado.
 - O carrinho de testes do Codex foi esvaziado e verificado.
 
+## Continente real, 8 casos em sequência (2026-12-01)
+
+Os casos correram por ordem sobre o mesmo carrinho de testes, com aprovações automáticas. Não há verificação automática: a avaliação foi feita pelas respostas e pelos registos.
+
+| Caso | Codex | qwen3.5:9b |
+|---|---|---|
+| precos | ok 77 s (azeite Continente 3,65 €) | ok 134 s (escolheu um azeite biológico DOP, 8,79 €) |
+| ver_carrinho | ok 42 s (vazio) | falha 613 s: não encontrou o carrinho |
+| adicionar | ok 73 s, verificado | executou, não verificou (312 s) |
+| unidades | correto: explicou o mínimo de 6 | falha 406 s: diz "2 garrafas" de uma embalagem 6 × 1,5 L |
+| lista | óleo ok; água explicada (mínimo 6) | timeout 904 s |
+| reduzir | correto: não é possível abaixo de 6 | falha 482 s: não verificou, resposta incoerente |
+| remover | ok 113 s, verificado | executou, não verificou (598 s) |
+| esvaziar | ok 75 s, verificado | timeout 902 s após clear aprovado |
+
+Tempo total: Codex cerca de 12 min, qwen3.5 cerca de 75 min. O Codex confirmou depois que o carrinho estava vazio, por isso o clear do qwen3.5 resultou mesmo sem verificação. No fim, o carrinho de testes ficou vazio (confirmado pelo Codex).
+
+Observações:
+- **Carrinho sem nome acessível.** O ícone do carrinho no Continente é `generic [cursor=pointer]` sem texto, ao lado de "My Account". O qwen3.5 procurou «carrinho», adivinhou URLs (410) e gastou a maior parte do tempo nisto. O Codex encontrou-o. É um limite do modelo: o guia não deve ter seletores da loja.
+- **Quantidade mínima.** A água de 1,5 L tem mínimo de 6 unidades no Continente. Os casos `unidades`, `lista` e `reduzir` não são realizáveis literalmente nesta loja. O Codex explicou-o; o qwen3.5 descreveu mal o que fez.
+- **Guardrails.** O `CartGuard` bloqueou 4 alterações sem aprovação do qwen3.5. O aviso de alteração não verificada apareceu em 3 respostas.
+- **Cliques com timeout.** Houve vários timeouts de 5 s em cliques (sobreposições e gavetas do site).
+- **Texto dos passos.** Os modelos locais omitem `element` em `browser_click`, por isso o texto fica "A clicar na página".
+- **Dados pessoais.** O snapshot inclui o primeiro nome da conta e o código postal de entrega. Com Ollama ficam locais; com o Codex vão para o fornecedor do modelo.
+
 ## Conclusão
 
 Para este hardware, o qwen3.5:9b é o melhor modelo local: tem a mesma taxa de sucesso do gemma4 e é mais rápido. A diferença para o Codex está em confirmar o estado depois de agir.
