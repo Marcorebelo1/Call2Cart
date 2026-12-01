@@ -26,7 +26,8 @@ Escrito a 2026-12-01, com a execução a decorrer e antes de serem conhecidos os
   6. reduzir
   7. remover
   8. esvaziar
-- Para cada loja corre primeiro o Codex, depois o qwen3.5; o gemma4 e o gpt-oss correm numa segunda passagem pelas três lojas. Antes de cada modelo local da segunda passagem, e no fim de cada loja, o Codex esvazia e confirma o carrinho (fora da avaliação). Assim, cada modelo começa com o carrinho vazio.
+- Um modelo de cada vez, nas três lojas: Codex, qwen3.5, gemma4 e gpt-oss. O utilizador decide quando começa o modelo seguinte, por isso os modelos podem correr em dias diferentes. Antes de cada loja e no fim, o Codex esvazia e confirma o carrinho (fora da avaliação). Assim, cada modelo começa com o carrinho vazio.
+- Uma primeira tentativa, com o Codex e o qwen3.5 intercalados por loja, foi interrompida a meio do Codex no Continente quando se passou a um modelo de cada vez. Não conta para os resultados.
 - **Aprovações automáticas:** o script aprova todas as propostas, incluindo pedidos repetidos. Num uso real, com o utilizador a decidir, uma aprovação repetida ou errada podia ser rejeitada. O benchmark com human-in-the-loop é feito à parte, pelo utilizador, na app.
 - Uma execução por modelo e por loja. As lojas reais mudam (preços, promoções, popups, stock), por isso os resultados descrevem esta execução e não uma média.
 - Tempo máximo de 900 s por caso no agente; 60 chamadas a ferramentas no loop local.
