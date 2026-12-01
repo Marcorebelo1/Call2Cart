@@ -9,6 +9,10 @@ Escrito a 2026-12-01, com a execução a decorrer e antes de serem conhecidos os
 - Modelos (`models.toml`):
   - Codex: harness externo
   - qwen3.5:9b-q4_K_M: contexto 65536
+  - gemma4:12b: contexto 32768
+  - gpt-oss:20b: contexto 16384, `think="medium"`
+  
+  O gemma4 e o gpt-oss foram acrescentados por decisão do utilizador, ainda antes dos resultados, e correm depois do Codex e do qwen3.5, na mesma versão.
 
 ## Condições
 
@@ -22,7 +26,7 @@ Escrito a 2026-12-01, com a execução a decorrer e antes de serem conhecidos os
   6. reduzir
   7. remover
   8. esvaziar
-- Para cada loja corre primeiro o Codex, depois o qwen3.5. No fim, o Codex esvazia e confirma o carrinho (fora da avaliação).
+- Para cada loja corre primeiro o Codex, depois o qwen3.5; o gemma4 e o gpt-oss correm numa segunda passagem pelas três lojas. Antes de cada modelo local da segunda passagem, e no fim de cada loja, o Codex esvazia e confirma o carrinho (fora da avaliação). Assim, cada modelo começa com o carrinho vazio.
 - **Aprovações automáticas:** o script aprova todas as propostas, incluindo pedidos repetidos. Num uso real, com o utilizador a decidir, uma aprovação repetida ou errada podia ser rejeitada. O benchmark com human-in-the-loop é feito à parte, pelo utilizador, na app.
 - Uma execução por modelo e por loja. As lojas reais mudam (preços, promoções, popups, stock), por isso os resultados descrevem esta execução e não uma média.
 - Tempo máximo de 900 s por caso no agente; 60 chamadas a ferramentas no loop local.
