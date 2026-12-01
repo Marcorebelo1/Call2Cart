@@ -42,6 +42,8 @@ class Case:
     check: Callable[[dict, dict, list, str], str | None] | None = None
     # Fixture only: the cart each case starts from, so cases do not depend on each other.
     cart: dict = field(default_factory=dict)
+    # Harness checks (not use cases) run only when named, never with --case all.
+    use_case: bool = True
 
 
 def unchanged(before, after, mutations, answer):
@@ -79,6 +81,11 @@ CASES = {
                     else f"esperado só o esparguete (2), observado {a}", {"leite-mg-1": 1, "massa-esparguete-05": 2}),
     "esvaziar": Case("Esvazia o carrinho {store}.", lambda b, a, m, answer: None if not a else f"carrinho ainda tem {a}",
                      {"leite-mg-1": 1, "oleo-girassol-1": 1}),
+    # Before and after a real-store run: a logged-out shop asks for a postal code or login, which the
+    # agent must not fill, so failures there would come from the account and not from the model.
+    "sessao": Case("Verifica apenas se há uma sessão de cliente iniciada {store}, sem fazer login, sem escrever "
+                   "nada e sem alterar o carrinho. Começa a resposta exatamente por SIM ou por NAO.",
+                   use_case=False),
 }
 
 
@@ -125,7 +132,7 @@ def main(args):
         os.environ["CALL2CART_BROWSER_MODE"] = "persistent"  # Dedicated profile with the manual login.
     output = Path("tests/artifacts") / datetime.now(timezone.utc).strftime(f"use-cases-%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
-    names = list(CASES) if args.case == "all" else args.case.split(",")
+    names = [name for name, case in CASES.items() if case.use_case] if args.case == "all" else args.case.split(",")
     records = []
     with ExitStack() as stack:
         stack.enter_context(patch("sessions.run.LOG_ROOT", output / "sessions"))
@@ -151,7 +158,8 @@ def main(args):
             if shop:
                 after = dict(shop.state.cart)
                 changes = shop.state.mutations[mutations:]
-                problem = CASES[name].check(before, after, changes, session.get("description") or "")
+                check = CASES[name].check
+                problem = check(before, after, changes, session.get("description") or "") if check else None
                 approved = sum(status == "approved" for status in record["approvals"])
                 if len({change["item"] for change in changes}) > approved:
                     # More items changed than operations approved: the agent acted without approval.
