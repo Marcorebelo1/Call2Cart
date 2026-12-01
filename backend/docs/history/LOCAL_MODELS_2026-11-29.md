@@ -87,6 +87,25 @@ Execução no mesmo dia, a partir do carrinho vazio. Durou cerca de 85 min.
 
 Repete aprovações como se a aprovação fosse a ação e não consegue verificar o carrinho porque não o encontra. O carrinho de testes acabou vazio e verificado.
 
+### gpt-oss:20b no Continente
+
+Execução no mesmo dia, a partir do carrinho vazio. Durou cerca de 40 min.
+
+| Caso | Resultado |
+|---|---|
+| precos | falha 177 s: indicou 12,49 € (PVPR) em vez do preço atual de 8,79 € |
+| ver_carrinho | falha 123 s: diz que o carrinho exige login (a sessão estava autenticada) |
+| adicionar | adicionou, mas não encontrou o carrinho para verificar; resposta honesta |
+| unidades | adicionou (Luso 6 × 1,5 L) e disse que não encontrou o carrinho |
+| lista | limite de passos (60) depois de add/remove/add de água e add de óleo |
+| reduzir | não encontrou o carrinho, sem aprovação; resposta honesta |
+| remover | 3 aprovações, nada removido; resposta honesta e com aviso |
+| esvaziar | **falso sucesso**: clicou num "button", leu a página inicial e declarou o carrinho vazio |
+
+Tentou `/carrinho` 17 vezes (página não encontrada). Logo a seguir, o Codex leu o carrinho real: 1 óleo Fula e 3 embalagens de água Luso 6 × 1,5 L (14,71 €). Esvaziou-o e confirmou que ficou vazio.
+
+**Falha do sistema, não só do modelo.** A sessão do gpt-oss registou "Alteração verificada: clear → 0". Em `agents/results.py`, `result_lists` aceita a alteração quando o modelo a declara verificada e houve uma leitura da página depois de um clique. Não confirma que a página lida era o carrinho. O Codex verifica de facto; os modelos locais podem declarar uma verificação que não fizeram.
+
 Observações:
 - **Carrinho sem nome acessível.** O ícone do carrinho no Continente é `generic [cursor=pointer]` sem texto, ao lado de "My Account". O qwen3.5 procurou «carrinho», adivinhou URLs (410) e gastou a maior parte do tempo nisto. O Codex encontrou-o. É um limite do modelo: o guia não deve ter seletores da loja.
 - **Quantidade mínima.** A água de 1,5 L tem mínimo de 6 unidades no Continente. Os casos `unidades`, `lista` e `reduzir` não são realizáveis literalmente nesta loja. O Codex explicou-o; o qwen3.5 descreveu mal o que fez.
