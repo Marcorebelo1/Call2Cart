@@ -1,0 +1,14 @@
+# Login pelo agente: caso de uso separado das compras e dos benchmarks.
+# Não altera models.toml nem o loop das compras. Lido por agents/login/config.py.
+
+# Modelo do Ollama, fixo para o login, independente do modelo escolhido na app.
+model = "qwen3.5:9b-q4_K_M"
+context_tokens = 65536
+think = true
+
+# Limites só contra ciclos patológicos; não limitam o raciocínio (regra 3 do AGENTS.md).
+max_tool_calls = 60
+# Segundos de trabalho ativo; a espera pela pessoa (código ou CAPTCHA) não conta.
+task_timeout = 900
+# Quanto tempo o agente espera pela pessoa em cada pedido.
+person_timeout = 300
