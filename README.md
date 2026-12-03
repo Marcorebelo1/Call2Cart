@@ -183,7 +183,7 @@ Nunca partilhes o `rootCA-key.pem`. Se o IP do PC mudar, repete só o passo 2. O
 
 ### Iniciar
 
-Requer `CALL2CART_BROWSER_MODE=persistent` no `.env`, o Ollama a correr e o modelo de `login.toml` instalado. Num terminal próprio, em `backend/`:
+Usa sempre o perfil persistente (independentemente de `CALL2CART_BROWSER_MODE`). Requer o Ollama a correr e o modelo de `login.toml` instalado. Num terminal próprio, em `backend/`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m api.login_service

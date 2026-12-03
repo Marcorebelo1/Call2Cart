@@ -237,10 +237,8 @@ class LoginServiceTests(unittest.TestCase):
             response = client.post("/login/sessions", json=self.body, headers=self.auth)
             self.assertEqual(response.json()["detail"]["code"], "https_required")
 
-    def test_refuses_without_the_persistent_profile_and_bad_store_urls(self):
+    def test_refuses_bad_store_urls(self):
         with TestClient(login_service.app, base_url="https://testserver") as client:
-            response = client.post("/login/sessions", json=self.body, headers=self.auth)
-            self.assertEqual(response.json()["detail"]["code"], "not_persistent")
             response = client.post("/login/sessions", json={**self.body, "store_url": "http://shop.pt"}, headers=self.auth)
             self.assertEqual(response.status_code, 422)
 

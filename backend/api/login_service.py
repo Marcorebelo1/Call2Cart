@@ -241,9 +241,8 @@ async def start(body: LoginRequest, request: Request):
         settings, config = Settings.from_env(), load_config()
     except (OSError, ValueError) as error:
         raise HTTPException(503, detail={"code": "configuration", "message": "Configuração do login inválida."}) from error
-    if settings.browser_mode != "persistent":
-        raise HTTPException(409, detail={"code": "not_persistent", "message":
-                                         "O login precisa do perfil persistente (CALL2CART_BROWSER_MODE=persistent)."})
+    # A login only makes sense on the persistent profile: it is always used here, whatever
+    # CALL2CART_BROWSER_MODE says for the shopping backend.
     await state.login_lock.acquire()
     job = LoginJob(body, config)
     if len(state.login_jobs) >= MAX_KEPT:
