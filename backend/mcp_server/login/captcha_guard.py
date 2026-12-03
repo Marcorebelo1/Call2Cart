@@ -50,4 +50,18 @@ class CaptchaGuard(Middleware):
         labels = element_labels(result_text(result))
         if labels:
             self.labels = labels if tool == "browser_snapshot" else {**self.labels, **labels}
+        if any(CAPTCHA_WORDS.search(label) for names in labels.values() for label in names if label):
+            add_note(result, NOTE)
         return result
+
+
+NOTE = ("[Call2Cart: this page shows a CAPTCHA or \"I'm not a robot\" check. It is not a verification code. "
+        "Do not interact with it: call login_ask_person with kind='human_check' and wait for the person.]")
+
+
+def add_note(result, note: str):
+    """Append a note to the first text part of a tool result, like the control hints do."""
+    for part in getattr(result, "content", None) or []:
+        if isinstance(getattr(part, "text", None), str):
+            part.text = part.text.rstrip("\n") + "\n\n" + note
+            return

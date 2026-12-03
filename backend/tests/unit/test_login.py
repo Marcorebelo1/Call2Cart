@@ -175,6 +175,23 @@ class CaptchaGuardTests(unittest.TestCase):
         guard.check("browser_click", {"target": "e4", "element": "Email"})
         guard.check("browser_snapshot", {})
 
+    def test_a_snapshot_with_a_captcha_gets_a_note_for_the_model(self):
+        guard = CaptchaGuard()
+        page = '- iframe [ref=f3e1]:\n  - checkbox "Não sou um robô" [ref=f3e2]\n- button "Avançar" [ref=e9]'
+        result = SimpleNamespace(content=[SimpleNamespace(text=page)])
+
+        async def call_next(context):
+            return result
+        context = SimpleNamespace(message=SimpleNamespace(name="browser_snapshot", arguments={}))
+        asyncio.run(guard.on_call_tool(context, call_next))
+        self.assertIn("human_check", result.content[0].text)
+        plain = SimpleNamespace(content=[SimpleNamespace(text='- button "Avançar" [ref=e9]')])
+
+        async def plain_next(context):
+            return plain
+        asyncio.run(guard.on_call_tool(context, plain_next))
+        self.assertNotIn("human_check", plain.content[0].text)
+
 
 class LoginAgentTests(unittest.IsolatedAsyncioTestCase):
     async def test_two_step_login_confirmed_and_values_never_reach_the_model(self):

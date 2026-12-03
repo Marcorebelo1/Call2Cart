@@ -27,7 +27,9 @@ from agents.local.guardrails import Guardrails, Limits
 from agents.local.mcp_tools import BrowserTools, ToolResult, as_llm_tool
 from agents.login.values import LoginValues
 from mcp_server.launch import BACKEND
+from mcp_server.login.captcha_guard import NOTE as CAPTCHA_NOTE
 from mcp_server.login.server import PUBLIC_TOOLS
+from mcp_server.middleware.cart_guard import element_labels, target_ref
 from mcp_server.login.tools import PERSON_PROMPT, VALUE_PROMPT
 
 
@@ -96,6 +98,7 @@ class LoginAgent:
         self.tools_factory, self.on_step = tools_factory, on_step or (lambda step: None)
         self.stop = asyncio.Event()
         self.filled: list[str] = []
+        self.labels: dict[str, list[str]] = {}   # ref → names, from the latest snapshot, for the summary.
         self.submitted = False
         self.waited = 0.0
         self.started = monotonic()
@@ -173,6 +176,9 @@ class LoginAgent:
         except MCPError as error:
             result = ToolResult(False, str(error))
         result = ToolResult(result.ok, self.values.hide(result.text))
+        labels = element_labels(result.text)
+        if labels:
+            self.labels = labels if name == "browser_snapshot" else {**self.labels, **labels}
         self.observe(name, arguments, result)
         self.on_step({"tool": name, "ok": result.ok, "duration_ms": round((perf_counter() - start) * 1000),
                       "detail": self.describe(name, arguments, result)})
@@ -188,17 +194,26 @@ class LoginAgent:
         elif self.filled and name in SUBMIT_TOOLS and (name == "browser_click" or arguments.get("key") == "Enter"):
             self.submitted = True
 
-    @staticmethod
-    def describe(name: str, arguments: dict, result: ToolResult) -> str:
+    def describe(self, name: str, arguments: dict, result: ToolResult) -> str:
+        """One short line for the login summary: what was used, never a value."""
+        ref = target_ref(arguments)
+        label = next((text for text in self.labels.get(ref, []) if text), "") if ref else ""
+        element = str(arguments.get("element") or label or ref or "")[:60]
         if name == "login_fill":
-            return f"{arguments.get('value')} em {str(arguments.get('element', ''))[:60]!r}"
-        if name == "browser_navigate":
-            return str(arguments.get("url", ""))[:120]
-        if name in {"browser_click", "browser_type", "browser_select_option"}:
-            return str(arguments.get("element", ""))[:60]
-        if name == "login_ask_person":
-            return str(arguments.get("kind", ""))
-        return "" if result.ok else result.text[:160]
+            detail = f"{arguments.get('value')} em {element!r}"
+        elif name == "browser_navigate":
+            detail = str(arguments.get("url", ""))[:120]
+        elif name in {"browser_click", "browser_type", "browser_select_option", "browser_hover"}:
+            detail = repr(element)
+        elif name == "login_ask_person":
+            detail = f"{arguments.get('kind', '')}: {self.values.hide(str(arguments.get('reason', '')))[:120]}"
+        else:
+            detail = ""
+        if CAPTCHA_NOTE in result.text:
+            detail += " [CAPTCHA visível na página]"
+        if not result.ok:
+            detail += " → " + result.text[:160]
+        return detail.strip()
 
     def evidence(self) -> dict:
         return {"filled": self.filled, "submitted": self.submitted}
