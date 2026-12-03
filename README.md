@@ -39,6 +39,12 @@ sessions/          run.py (ciclo de vida da sessão), models.py, session_log.py,
 approvals/  speech/  runtime/ (árvore de processos Windows)
 tests/unit, tests/smoke, tests/fixtures (loja fictícia), tests/support
 models.toml        modelos oferecidos à app, por ordem; o primeiro é o predefinido
+
+Login pelo agente (caso de uso separado, ver "Login pelo agente"):
+api/login_service.py   processo HTTPS próprio (porta 8443)
+agents/login/          loop auxiliar de login, prompt e valores em memória
+mcp_server/login/      servidor MCP de login: login_fill, login_ask_person, bloqueio de CAPTCHA
+login.toml             modelo e limites do login
 ```
 
 ## Preparar no Windows
@@ -133,6 +139,76 @@ Sem tarefas de browser em execução, em `backend/`:
 O helper abre o Continente numa janela visível, sem LLM (`--url https://www.auchan.pt/` ou `https://www.pingodoce.pt/` para outra loja; podes também abrir outros separadores na mesma janela). Faz login **apenas nessa janela** e prime Enter no terminal para fechar e guardar corretamente; não feches o browser pelo X. Se usares caminhos personalizados no `.env`, passa os mesmos com `--profile-dir` e `--playwright-cli` ao helper; este não carrega `.env` automaticamente. Nunca removas locks do Chromium nem abras o mesmo perfil em simultâneo.
 
 Inicia depois uma tarefa nova e confirma visualmente a reutilização da sessão. Login real e reutilização de autenticação no Continente continuam pendentes de validação do utilizador. Uma alteração ao carrinho real requer autorização explícita para essa execução e aprovação na app. Nenhuma password segue para o agente.
+
+## Login pelo agente
+
+Alternativa ao login manual, como caso de uso separado: nas Definições da app, a secção **Login na loja** guarda o endereço da loja, o email ou telemóvel e a password no cofre do iPhone (`expo-secure-store`). **Fazer login** envia-os por HTTPS a um processo próprio no PC. Um loop auxiliar (`agents/login`, modelo e limites em `backend/login.toml`) abre a loja num browser visível e faz o login no perfil persistente. Só o Continente guarda a sessão depois de fechar o browser, por isso é a loja de referência. O código é genérico: a loja vem do endereço indicado.
+
+Não altera nada das compras nem dos benchmarks: outro processo, outro servidor MCP (`mcp_server.login.server`) e outro prompt. O servidor das compras, os prompts, o loop local e `models.toml` ficam iguais.
+
+**O que o código garante, independentemente do modelo:**
+
+- **O modelo nunca recebe as credenciais.** A ferramenta `login_fill` recebe só o campo e o tipo de valor (`identifier`, `password` ou `code`). O valor chega ao servidor MCP pelo próprio cliente MCP do loop (elicitation em stdio, sem rede nem variáveis de ambiente). Em todos os resultados é substituído por `[IDENTIFIER]`, `[PASSWORD]` ou `[CODE]`, também quando aparece codificado num URL.
+- **Escreve só nas páginas do domínio da loja** e subdomínios (`login.continente.pt` para `continente.pt`). A verificação vê o endereço da página principal, não o de um iframe.
+- **A password é escrita no máximo uma vez por login.** O preenchimento é confirmado pela ferramenta (`browser_verify_value`), sem devolver o valor.
+- **CAPTCHA:** um bloqueio recusa cliques e escrita em verificações "Não sou um robô"/CAPTCHA. O agente chama `login_ask_person(human_check)`, a pessoa resolve-a no browser do PC e carrega em **Continuar** na app.
+- **Código por SMS ou email:** o agente chama `login_ask_person(code)` e a app mostra o campo do código. A espera é de até 300 s em ambos os casos.
+- **Resultado confirmado:** "Sessão iniciada" só é aceite se houve um preenchimento confirmado seguido de submissão. Caso contrário, aparece "Login não confirmado".
+
+### Preparar o HTTPS — uma vez
+
+1. Instala o mkcert e cria a autoridade local:
+
+   ```powershell
+   winget install FiloSottile.mkcert
+   ```
+
+   ```powershell
+   mkcert -install
+   ```
+
+2. Gera o certificado para o IP do PC na rede local (substitui o IP):
+
+   ```powershell
+   New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Call2Cart\tls"
+   ```
+
+   ```powershell
+   mkcert -cert-file "$env:LOCALAPPDATA\Call2Cart\tls\login.pem" -key-file "$env:LOCALAPPDATA\Call2Cart\tls\login-key.pem" 192.168.1.10 localhost 127.0.0.1
+   ```
+
+3. Envia para o iPhone apenas o `rootCA.pem` da pasta indicada por `mkcert -CAROOT`. Instala o perfil em Definições → Geral → VPN e gestão de dispositivos, e ativa a confiança total em Definições → Geral → Informações → Definições de confiança de certificados.
+
+Nunca partilhes o `rootCA-key.pem`. Se o IP do PC mudar, repete só o passo 2. Outros caminhos: `CALL2CART_LOGIN_CERT` e `CALL2CART_LOGIN_KEY`. Outra porta: `CALL2CART_LOGIN_PORT`.
+
+### Iniciar
+
+Requer `CALL2CART_BROWSER_MODE=persistent` no `.env`, o Ollama a correr e o modelo de `login.toml` instalado. Num terminal próprio, em `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m api.login_service
+```
+
+O serviço carrega `backend/.env` (o mesmo token da API) e só aceita HTTPS. Se o iPhone não chegar ao serviço, permite a porta 8443 apenas na rede privada do Firewall do Windows, como a 8000. Não corras um login e uma compra ao mesmo tempo: o perfil é exclusivo e a segunda tarefa falha com "perfil ocupado".
+
+Na app, o campo **Endereço do login** vem preenchido com o IP do backend e a porta 8443; edita-o se for preciso. Cada login escreve um resumo curto em `backend/logs/login/`, com o estado, os passos e a duração, sem páginas nem credenciais.
+
+Smoke sem conta real, num site fictício com iframe, dois passos, CAPTCHA falso e código opcional (perfil temporário, nunca o persistente):
+
+```powershell
+.\.venv\Scripts\python.exe -u -m tests.smoke.login_smoke
+```
+
+```powershell
+.\.venv\Scripts\python.exe -u -m tests.smoke.login_smoke --code
+```
+
+**Limitações:**
+
+- A escolha do campo continua a ser do modelo: um modelo fraco pode pôr o valor certo no campo errado. A ferramenta recusa, mas não corrige.
+- Valores mostrados pela loja noutro formato (por exemplo um telemóvel com espaços) não são reconhecidos para substituição.
+- O bloqueio de CAPTCHA depende do nome visível do controlo.
+- O serviço de login não executa compras e o servidor MCP continua a bloquear checkout e alterações ao carrinho.
 
 ## Aprovações e resultados
 
