@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, TextInput, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoginSection } from '@/components/login-section';
 import { ModelPicker } from '@/components/model-picker';
 import { ThemedText } from '@/components/theme/themed-text';
 import { HomeColors } from '@/constants/home-theme';
@@ -59,6 +60,7 @@ export default function SettingsScreen() {
             O endereço pode vir pré-preenchido da configuração local. Introduz o token configurado no PC; fica apenas em memória até recarregares a app. O ID e endereço de uma sessão ativa são guardados para retomar a consulta. A escolha do modelo fica guardada neste dispositivo; a lista vem sempre do PC.
           </ThemedText>
           <ThemedText style={[styles.note, { color: colors.secondary }]}>Com HTTP, o token Bearer circula sem encriptação. Usa apenas uma rede local de confiança; não exponhas o backend à Internet.</ThemedText>
+          <LoginSection />
         </View>
       </ScrollView>
     </SafeAreaView>
