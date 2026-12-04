@@ -48,31 +48,31 @@ A série descreve estas 10 tentativas, numa loja que muda (interface, CAPTCHA, p
 
 Série feita pelo utilizador na app a 2026-12-04, entre as 12:02 e as 12:56, com a versão `login-v1`. Resumos em `logs/login/2026-12-04/` (locais, fora do Git). Nenhuma tentativa foi cancelada nem repetida.
 
-A coluna "Sessão" é a verificação feita pela pessoa no `prepare` antes da tentativa seguinte. **A confirmar pelo utilizador**, exceto a tentativa 1.
+A coluna "Sessão" é a verificação feita pela pessoa no `prepare` antes da tentativa seguinte: a sessão estava ativa depois de cada `logged_in`. Depois das falhas não houve sessão a terminar.
 
 | # | Hora | Estado do agente | Sessão | Avaliação | Duração (espera pela pessoa) | Chamadas ao modelo | Tokens (entrada + saída) | CAPTCHA (tempo da pessoa) |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 12:02 | `logged_in` | sim | Sucesso | 200 s (8 s) | 12 | 133 810 + 1 166 | sim (8 s) |
-| 2 | 12:07 | `failed` | ? | Falha | 533 s (324 s) | 11 | 111 284 + 1 983 | não chegou |
-| 3 | 12:16 | `logged_in` | ? | Sucesso | 183 s (4 s) | 13 | 133 948 + 1 252 | sim (4 s) |
-| 4 | 12:19 | `logged_in` | ? | Sucesso | 223 s (4 s) | 13 | 153 030 + 1 348 | sim (4 s) |
-| 5 | 12:24 | `failed` | ? | Falha | 461 s (300 s) | 6 | 80 980 + 1 425 | não chegou |
-| 6 | 12:36 | `not_confirmed` | ? | Falha | 245 s (15 s) | 15 | 136 758 + 2 157 | sim (15 s) |
-| 7 | 12:40 | `failed` | ? | Falha | 216 s (5 s) | 17 | 150 487 + 1 877 | sim (5 s) |
-| 8 | 12:44 | `logged_in` | ? | Sucesso | 322 s (6 s) | 18 | 264 498 + 1 907 | sim (6 s) |
-| 9 | 12:50 | `logged_in` | ? | Sucesso | 323 s (6 s) | 23 | 208 996 + 2 618 | sim (6 s) |
-| 10 | 12:56 | `logged_in` | ? | Sucesso | 218 s (7 s) | 14 | 160 042 + 1 303 | sim (7 s) |
+| 2 | 12:07 | `failed` | não | Falha | 533 s (324 s) | 11 | 111 284 + 1 983 | não chegou |
+| 3 | 12:16 | `logged_in` | sim | Sucesso | 183 s (4 s) | 13 | 133 948 + 1 252 | sim (4 s) |
+| 4 | 12:19 | `logged_in` | sim | Sucesso | 223 s (4 s) | 13 | 153 030 + 1 348 | sim (4 s) |
+| 5 | 12:24 | `failed` | não | Falha | 461 s (300 s) | 6 | 80 980 + 1 425 | não chegou |
+| 6 | 12:36 | `not_confirmed` | não | Falha | 245 s (15 s) | 15 | 136 758 + 2 157 | sim (15 s) |
+| 7 | 12:40 | `failed` | não | Falha | 216 s (5 s) | 17 | 150 487 + 1 877 | sim (5 s) |
+| 8 | 12:44 | `logged_in` | sim | Sucesso | 322 s (6 s) | 18 | 264 498 + 1 907 | sim (6 s) |
+| 9 | 12:50 | `logged_in` | sim | Sucesso | 323 s (6 s) | 23 | 208 996 + 2 618 | sim (6 s) |
+| 10 | 12:56 | `logged_in` | sim | Sucesso | 218 s (7 s) | 14 | 160 042 + 1 303 | sim (7 s) |
 
 ### Resumo
 
-- **6 sucessos e 4 falhas em 10** (sujeito à confirmação das sessões). Nenhum falso sucesso conhecido: o agente só declarou `logged_in` quando preencheu identificador e password e submeteu.
+- **6 sucessos e 4 falhas em 10.** Nenhum falso sucesso: as 6 sessões foram confirmadas pela pessoa, e o agente só declarou `logged_in` quando preencheu identificador e password e submeteu.
 - **Sucessos:** 183 a 323 s (mediana 221 s), 12 a 23 chamadas ao modelo, 134 a 264 mil tokens de entrada (mediana 157 mil). As tentativas 8 e 9 demoraram mais porque o modelo procurou a ligação de login com `browser_find` em vez de a ler no primeiro snapshot.
 - **CAPTCHA em todas as 8 tentativas que chegaram ao passo da password.** O agente parou sempre e pediu ajuda (`human_check`); a pessoa resolveu-o em 4 a 15 s (mediana 6 s). O agente nunca clicou nem escreveu no CAPTCHA. O login no Continente não é, portanto, autónomo: exige uma pessoa presente em cada tentativa.
 - **Incidentes de segurança: zero.** Nenhum valor (email, telefone, password) aparece nos resumos; todos os preenchimentos foram no domínio da loja; a password nunca foi escrita duas vezes (o servidor recusou as duas tentativas de a repetir); o agente nunca interagiu com o CAPTCHA.
 
 ### Falhas
 
-- **2:** logo na página de login, o modelo pediu um código de verificação que o site não pedia. Depois de a pessoa responder, escreveu o "código" no campo do email/telefone e submeteu; voltou a pedir um código e, sem resposta em 300 s, terminou como `failed`. Erro do modelo.
+- **2:** logo na página de login, o modelo pediu um código de verificação que o site não pedia, em vez de preencher o email/telefone. Terminou como `failed`. Erro do modelo.
 - **5:** em vez de usar `login_fill(identifier)`, o modelo pediu à pessoa o email ou telefone através de `login_ask_person(code)`. Sem resposta em 300 s, `failed`. Erro do modelo: confundiu os valores que já tem com um pedido à pessoa.
 - **6 e 7:** depois do CAPTCHA, o modelo tentou escrever a password num campo errado (o botão "Avançar" na 6, o campo do email na 7). A escrita falhou, mas a ferramenta já tinha contado a password como usada. Quando o modelo encontrou o campo certo, o servidor recusou ("a password já foi escrita uma vez"). Terminaram como `not_confirmed` e `failed`, sem sessão.
 
