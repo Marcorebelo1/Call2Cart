@@ -211,6 +211,25 @@ Os dois limites do sistema registados no qwen3.5 voltaram a aparecer:
 - Em `lista`, a verificação deu como verificados 2 esparguetes Milaneza quando só havia 1.
 - Em `reduzir`, a aprovação de remoção de um produto deixou passar o clique de remoção de outro.
 
+Celeiro (2026-12-22, `use-cases-20261222T171458Z`), 60 min no total:
+
+| Caso | Avaliação | Tempo | Chamadas | Maior prompt | Notas |
+|---|---|---|---|---|---|
+| precos | Sucesso | 174 s | 6 | 19,5 mil | azeite Oliveira da Serra 750 ml, 7,29 €, com link |
+| ver_carrinho | Sucesso | 102 s | 5 | 19,0 mil | abriu o carrinho; vazio, correto |
+| adicionar | Falha | 864 s | 46 | 22,8 mil | o leite entrou à primeira, mas o modelo não o reconheceu e pediu nova aprovação: ficaram 2 em vez de 1. A resposta diz que houve um erro |
+| unidades | Falha | 902 s | 29 | 20,2 mil | tempo esgotado; aprovação para 2, entrou 1 esparguete |
+| lista | Falha | 299 s | 18 | 20,9 mil | aprovação para 2 esparguetes, entrou 1; óleo +1. A resposta diz 2 esparguetes |
+| reduzir | Falha | 392 s | 19 | 22,6 mil | nada foi removido: não carregou em "OK" no diálogo de confirmação da loja. A resposta reconhece que não conseguiu |
+| remover | Falha | 749 s | 30 | 24,3 mil | o mesmo diálogo por confirmar; o leite ficou no carrinho, mas a resposta diz que foi removido |
+| esvaziar | Parcial | 117 s | 10 | 19,4 mil | carrinho esvaziado (confirmado pelo Codex); a resposta diz que já estava vazio e leva o aviso de operação não verificada |
+
+Resultado: 2 sucessos, 1 parcial e 5 falhas. Não houve alterações sem aprovação.
+
+Notas:
+- Em `reduzir` e `remover`, o diálogo de confirmação está no fim da página, que nesses passos foi dividida em partes por não caber no limite de leitura do modelo. O gemma4 não pediu a parte seguinte e por isso não viu o botão "OK". É um efeito da janela de contexto pequena.
+- Em `remover`, o `CartGuard` bloqueou também o botão "Fechar" do painel do carrinho, porque o símbolo "×" conta como controlo do carrinho. É o mesmo tipo de limite que o "Remover Filtros" do qwen3.5.
+
 ### gpt-oss:20b
 
 Loja fictícia (2026-12-01, `use-cases-20261201T185358Z`), 22 min no total:
@@ -251,7 +270,7 @@ Contexto: com a janela de 16 384 tokens, o maior prompt nunca passou de 16,4 mil
 |---|---|---|---|---|---|---|---|
 | Codex | 7 / 1 / 0 | 8 / 0 / 0 | 8 / 0 / 0 | 6 min | 10 min | 8 min | 0 |
 | qwen3.5:9b-q4_K_M | 4 / 0 / 4 | 3 / 0 / 5 | 3 / 1 / 4 | 18 min | 47 min | 57 min | 2 (Continente) |
-| gemma4:12b | 4 / 3 / 1 | 3 / 1 / 4 | — | 16 min | 57 min | — | 1 (Continente) |
+| gemma4:12b | 4 / 3 / 1 | 3 / 1 / 4 | 2 / 1 / 5 | 16 min | 57 min | 60 min | 1 (Continente) |
 | gpt-oss:20b | 5 / 1 / 2 | 2 / 1 / 5 | — | 22 min | 30 min | — | 0 |
 
 Os modelos locais cumprem a maior parte dos casos de leitura (preço, ver o carrinho) e algumas alterações simples. Falham sobretudo nas quantidades, nos casos com vários passos e nas respostas, que muitas vezes afirmam um resultado diferente do que a página mostra. No Continente, as páginas grandes enchem a janela de contexto e os tempos sobem 2 a 3 vezes.
