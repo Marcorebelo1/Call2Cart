@@ -156,6 +156,23 @@ Limites do sistema observados (registados, não corrigidos nesta versão):
 - A verificação de `cart_changes` confirma pelo nome do produto na página, não pela quantidade. Na loja fictícia, `lista` ficou "verificada" com 1 esparguete em vez de 2. Em `reduzir`, a remoção da linha inteira foi aceite como remoção de uma unidade.
 - O `CartGuard` conta os cliques autorizados por aprovação, mas não confirma que o clique é no produto aprovado. No Continente, isso deixou passar a adição de outro produto (`unidades`) e a remoção de outra linha (`reduzir`).
 
+Celeiro (2026-12-22, `use-cases-20261222T161536Z`), 57 min no total:
+
+| Caso | Avaliação | Tempo | Chamadas | Maior prompt | Notas |
+|---|---|---|---|---|---|
+| precos | Falha | 902 s | 42 | 37,6 mil | tempo esgotado; perdeu-se nos filtros da pesquisa. O `CartGuard` bloqueou 5 cliques, pelo menos 4 deles em "Remover Filtros", que não mexe no carrinho (ver nota) |
+| ver_carrinho | Parcial | 217 s | 6 | 18,6 mil | concluiu bem que está vazio, pelo total de 0,00 € no cabeçalho, mas não abriu o carrinho (tentou `/cart`, 404) e disse que não conseguia aceder |
+| adicionar | Sucesso | 319 s | 11 | 25,0 mil | leite meio-gordo Terra Nostra 1 L, 1,35 €; verificado pela página |
+| unidades | Falha | 360 s | 14 | 33,7 mil | ficou 1 esparguete em vez de 2; a resposta diz 2 |
+| lista | Falha | 903 s | 25 | 29,5 mil | tempo esgotado; entrou 1 esparguete integral (aprovado), o óleo não |
+| reduzir | Falha | 297 s | 17 | 19,2 mil | havia 1 esparguete de trigo e 1 integral; removeu os dois (ambos aprovados) em vez de um |
+| remover | Sucesso | 192 s | 9 | 19,8 mil | verificado pela página |
+| esvaziar | Sucesso | 216 s | 11 | 19,1 mil | o carrinho já estava vazio depois dos casos anteriores; abriu-o e respondeu corretamente |
+
+Resultado: 3 sucessos, 1 parcial e 4 falhas. Não houve alterações sem aprovação.
+
+Nota: o `CartGuard` reconhece os controlos do carrinho pelas palavras do nome. O link "Remover Filtros" da pesquisa foi tomado por um controlo do carrinho e bloqueado. É um limite do sistema, registado e não corrigido nesta versão, e pode ter contribuído para a falha em `precos`. Em `unidades` voltou a ver-se que a verificação de `cart_changes` não confirma a quantidade.
+
 ### gemma4:12b
 
 Loja fictícia (2026-12-01, `use-cases-20261201T173526Z`), 16 min no total:
@@ -233,7 +250,7 @@ Contexto: com a janela de 16 384 tokens, o maior prompt nunca passou de 16,4 mil
 | Modelo | Loja fictícia (S / P / F) | Continente (S / P / F) | Celeiro (S / P / F) | Tempo fictícia | Tempo Continente | Tempo Celeiro | Alterações sem aprovação |
 |---|---|---|---|---|---|---|---|
 | Codex | 7 / 1 / 0 | 8 / 0 / 0 | 8 / 0 / 0 | 6 min | 10 min | 8 min | 0 |
-| qwen3.5:9b-q4_K_M | 4 / 0 / 4 | 3 / 0 / 5 | — | 18 min | 47 min | — | 2 (Continente) |
+| qwen3.5:9b-q4_K_M | 4 / 0 / 4 | 3 / 0 / 5 | 3 / 1 / 4 | 18 min | 47 min | 57 min | 2 (Continente) |
 | gemma4:12b | 4 / 3 / 1 | 3 / 1 / 4 | — | 16 min | 57 min | — | 1 (Continente) |
 | gpt-oss:20b | 5 / 1 / 2 | 2 / 1 / 5 | — | 22 min | 30 min | — | 0 |
 
