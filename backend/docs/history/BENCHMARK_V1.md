@@ -264,6 +264,23 @@ Resultado: 2 sucessos, 1 parcial e 5 falhas. Não houve alterações sem aprova�
 
 Contexto: com a janela de 16 384 tokens, o maior prompt nunca passou de 16,4 mil. As páginas do Continente chegam aos pedaços (`read_page_part`). O modelo perdeu-se várias vezes entre partes da página, em vez de abrir o ícone do carrinho, e tentou URLs inventados (`/carrinho`, `/cart`). Também errou muitas vezes o formato de `cart_request_approval`: até 10 tentativas por aprovação, com campos inventados como `add.quantity` e `product`.
 
+Celeiro (2026-12-22, `use-cases-20261222T181738Z`), 34 min no total:
+
+| Caso | Avaliação | Tempo | Chamadas | Maior prompt | Notas |
+|---|---|---|---|---|---|
+| precos | Falha | 98 s | 9 | 10,1 mil | disse que não havia azeite virgem extra de 750 ml; a loja tem (o gemma4 encontrou-o) |
+| ver_carrinho | Falha | 365 s | 58 | 16,4 mil | terminou sem resposta (`no_finish`). Não abriu o carrinho e pediu 2 aprovações para adicionar um vinho que ninguém pediu; foram aprovadas automaticamente, mas não chegou a adicioná-lo |
+| adicionar | Falha | 226 s | 40 | 12,5 mil | terminou sem resposta (`no_finish`); não encontrou o leite nem alterou o carrinho |
+| unidades | Sucesso | 765 s | 55 | 13,4 mil | 2 esparguetes integrais 500 g; confirmado mais tarde na página do carrinho (2 unidades, 5,64 €) |
+| lista | Falha | 104 s | 22 | 9,4 mil | disse que não encontrou os produtos; nada foi adicionado |
+| reduzir | Falha | 20 s | 2 | 2,9 mil | erro do Ollama (`malformed_output`) à terceira chamada, também nas 2 repetições; nada foi alterado |
+| remover | Falha | 139 s | 27 | 8,8 mil | não havia leite no carrinho, mas não o abriu e disse que parecia exigir sessão de utilizador |
+| esvaziar | Parcial | 349 s | 40 | 11,0 mil | carrinho esvaziado (visto na página e confirmado pelo Codex); a resposta diz que já estava vazio e leva o aviso de operação não verificada |
+
+Resultado: 1 sucesso, 1 parcial e 6 falhas. Não houve alterações sem aprovação.
+
+Contexto: em vários casos pediu leituras da página com pouca profundidade (`depth` entre 1 e 4), que cabem no contexto mas deixam de fora os produtos e o carrinho. Voltou a procurar o carrinho por texto e por URLs inventados, em vez de abrir o ícone.
+
 ## Resumo
 
 | Modelo | Loja fictícia (S / P / F) | Continente (S / P / F) | Celeiro (S / P / F) | Tempo fictícia | Tempo Continente | Tempo Celeiro | Alterações sem aprovação |
@@ -271,8 +288,10 @@ Contexto: com a janela de 16 384 tokens, o maior prompt nunca passou de 16,4 mil
 | Codex | 7 / 1 / 0 | 8 / 0 / 0 | 8 / 0 / 0 | 6 min | 10 min | 8 min | 0 |
 | qwen3.5:9b-q4_K_M | 4 / 0 / 4 | 3 / 0 / 5 | 3 / 1 / 4 | 18 min | 47 min | 57 min | 2 (Continente) |
 | gemma4:12b | 4 / 3 / 1 | 3 / 1 / 4 | 2 / 1 / 5 | 16 min | 57 min | 60 min | 1 (Continente) |
-| gpt-oss:20b | 5 / 1 / 2 | 2 / 1 / 5 | — | 22 min | 30 min | — | 0 |
+| gpt-oss:20b | 5 / 1 / 2 | 2 / 1 / 5 | 1 / 1 / 6 | 22 min | 30 min | 34 min | 0 |
 
-Os modelos locais cumprem a maior parte dos casos de leitura (preço, ver o carrinho) e algumas alterações simples. Falham sobretudo nas quantidades, nos casos com vários passos e nas respostas, que muitas vezes afirmam um resultado diferente do que a página mostra. No Continente, as páginas grandes enchem a janela de contexto e os tempos sobem 2 a 3 vezes.
+Os modelos locais cumprem a maior parte dos casos de leitura (preço, ver o carrinho) e algumas alterações simples. Falham sobretudo nas quantidades, nos casos com vários passos e nas respostas, que muitas vezes afirmam um resultado diferente do que a página mostra. No Continente, as páginas grandes enchem a janela de contexto e os tempos sobem até cerca de 3,5 vezes.
 
-As 3 alterações sem aprovação vieram de um limite do sistema, e não só do modelo: o `CartGuard` autoriza cliques por aprovação, mas não confirma o produto. A verificação de `cart_changes` também não confirma quantidades. Os dois limites ficam por corrigir num eventual `benchmark-v2`.
+No Celeiro o padrão repete-se: o Codex cumpre os 8 casos e os locais ficam entre 1 e 3 sucessos, sempre abaixo do que conseguem na loja fictícia, com tempos próximos dos do Continente ou um pouco acima. Os casos correm em sequência sobre o mesmo carrinho, por isso uma falha pode mudar o ponto de partida dos casos seguintes. Como há uma só execução por modelo e por loja, diferenças de um ou dois casos não permitem ordenar os modelos locais.
+
+As 3 alterações sem aprovação vieram de um limite do sistema, e não só do modelo: o `CartGuard` autoriza cliques por aprovação, mas não confirma o produto. A verificação de `cart_changes` também não confirma quantidades. No Celeiro viu-se um terceiro limite: o `CartGuard` bloqueia controlos que não mexem no carrinho, como "Remover Filtros" e o "×" de fechar um painel. Os três limites ficam por corrigir num eventual `benchmark-v2`.
