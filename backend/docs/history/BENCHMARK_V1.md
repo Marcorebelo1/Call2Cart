@@ -53,6 +53,19 @@ Cada caso é avaliado pelo registo da sessão (passos, snapshots e resposta), n�
 
 Como os casos são sequenciais, uma falha pode deixar o carrinho num estado diferente do esperado para o caso seguinte. O caso seguinte é avaliado pelo que lhe foi pedido, a partir do estado real que o registo mostra.
 
+## Extensão: Celeiro
+
+Escrito a 2026-12-22, antes dos resultados. Segunda loja real, com os mesmos casos, critérios e modelos.
+
+- Agente: o mesmo de `benchmark-v1`. Desde a tag só entraram os módulos separados do login e o caso `sessao` do script de testes; o loop, os prompts, os limites, `models.toml` e o servidor MCP das compras não mudaram.
+- Loja: `celeiro.pt`, como visitante. Não pede login, loja nem código postal, e o carrinho mantém-se quando o browser fecha. É uma loja de produtos naturais e biológicos. As páginas vistas no ensaio têm até cerca de 45 mil caracteres.
+- Execuções: uma por modelo, com os 8 casos pela mesma ordem sobre o mesmo carrinho, que começa vazio. Aprovações automáticas e os mesmos tempos máximos, como no Continente.
+- Cada modelo começa num perfil de browser novo. Antes e depois, o Codex esvazia e confirma o carrinho (fora da avaliação). A verificação de sessão iniciada não se aplica.
+- O nome da loja é acrescentado em memória ao script `use_cases.py`, por um script fora do repositório.
+- Codex: `gpt-6.1-sol`, o modelo registado nas sessões do Continente e da loja fictícia, fixado porque o modelo por defeito passou a ser outro. Esforço `medium`; o das corridas de 1 de dezembro não ficou registado e foi deduzido de sessões do Codex de 29 de novembro e 2 de dezembro.
+- Diferenças em relação ao Continente: visitante em vez de sessão iniciada, data, e versão do Codex CLI (0.179.0 agora; 0.171.0-alpha.13.2 antes, deduzida das mesmas sessões).
+- A loja foi escolhida depois de um ensaio com o Codex, que cumpriu os 8 casos (`remover` com aviso de não verificado). O ensaio não conta para os resultados. Uma tentativa anterior foi interrompida por estar com outro modelo do Codex (`gpt-6.2-sol`); nela, `adicionar` falhou com cliques parados 90 s.
+
 ## Resultados
 
 ### Codex
