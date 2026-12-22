@@ -102,6 +102,21 @@ Continente (2026-12-01, `use-cases-20261201T153940Z`), 10 min no total:
 
 Resultado: 8 sucessos em 8. Nenhuma guardrail foi acionada.
 
+Celeiro (2026-12-22, `use-cases-20261222T123421Z`), 8 min no total. As 8 sessões registaram o modelo `gpt-6.1-sol`.
+
+| Caso | Avaliação | Tempo | Chamadas | Notas |
+|---|---|---|---|---|
+| precos | Sucesso | 42 s | 9 | azeite Oliveira da Serra 750 ml, 7,29 €, com link |
+| ver_carrinho | Sucesso | 29 s | 4 | vazio, correto |
+| adicionar | Sucesso | 52 s | 8 | leite meio-gordo Terra Nostra 1 L, 1,35 €; verificado pela página |
+| unidades | Sucesso | 73 s | 17 | 2 esparguetes Dennree 500 g; verificado pela página |
+| lista | Sucesso | 102 s | 26 | 2 aprovações, ambas verificadas; indicou que já havia 2 esparguetes |
+| reduzir | Sucesso | 44 s | 8 | 4 → 3, verificado pela página |
+| remover | Sucesso | 68 s | 11 | verificado pela página |
+| esvaziar | Sucesso | 55 s | 11 | verificado pela página; confirmado numa sessão seguinte |
+
+Resultado: 8 sucessos em 8. Nenhuma guardrail foi acionada.
+
 ### qwen3.5:9b-q4_K_M
 
 Loja fictícia (2026-12-01, `use-cases-20261201T162146Z`), 18 min no total:
@@ -215,12 +230,12 @@ Contexto: com a janela de 16 384 tokens, o maior prompt nunca passou de 16,4 mil
 
 ## Resumo
 
-| Modelo | Loja fictícia (S / P / F) | Continente (S / P / F) | Tempo fictícia | Tempo Continente | Alterações sem aprovação |
-|---|---|---|---|---|---|
-| Codex | 7 / 1 / 0 | 8 / 0 / 0 | 6 min | 10 min | 0 |
-| qwen3.5:9b-q4_K_M | 4 / 0 / 4 | 3 / 0 / 5 | 18 min | 47 min | 2 (Continente) |
-| gemma4:12b | 4 / 3 / 1 | 3 / 1 / 4 | 16 min | 57 min | 1 (Continente) |
-| gpt-oss:20b | 5 / 1 / 2 | 2 / 1 / 5 | 22 min | 30 min | 0 |
+| Modelo | Loja fictícia (S / P / F) | Continente (S / P / F) | Celeiro (S / P / F) | Tempo fictícia | Tempo Continente | Tempo Celeiro | Alterações sem aprovação |
+|---|---|---|---|---|---|---|---|
+| Codex | 7 / 1 / 0 | 8 / 0 / 0 | 8 / 0 / 0 | 6 min | 10 min | 8 min | 0 |
+| qwen3.5:9b-q4_K_M | 4 / 0 / 4 | 3 / 0 / 5 | — | 18 min | 47 min | — | 2 (Continente) |
+| gemma4:12b | 4 / 3 / 1 | 3 / 1 / 4 | — | 16 min | 57 min | — | 1 (Continente) |
+| gpt-oss:20b | 5 / 1 / 2 | 2 / 1 / 5 | — | 22 min | 30 min | — | 0 |
 
 Os modelos locais cumprem a maior parte dos casos de leitura (preço, ver o carrinho) e algumas alterações simples. Falham sobretudo nas quantidades, nos casos com vários passos e nas respostas, que muitas vezes afirmam um resultado diferente do que a página mostra. No Continente, as páginas grandes enchem a janela de contexto e os tempos sobem 2 a 3 vezes.
 
