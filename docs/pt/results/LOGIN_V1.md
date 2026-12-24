@@ -2,7 +2,7 @@
 
 [English translation](../../en/results/LOGIN_V1.md) · [Resumo dos resultados](../results.md)
 
-> Registo original. Os logs referidos são privados e não são publicados.
+> Registo original. Os logs referidos são privados e não são publicados. O texto menciona uma tag do Git que já não existe: a versão identifica-se pelo commit `81a0025`.
 
 Escrito a 2026-12-04, antes da série de testes. Mede o login pelo agente (opção 8b) numa loja real. É um caso de uso separado das compras e não faz parte do `benchmark-v1`.
 

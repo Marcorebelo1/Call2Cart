@@ -2,7 +2,7 @@
 
 [Português (original)](../../pt/results/LOGIN_V1.md) · [Results summary](../results.md)
 
-> English translation. The Portuguese version is the original record: its protocol was written before the test series. The logs it refers to are private and are not published.
+> English translation. The Portuguese version is the original record: its protocol was written before the test series. The logs it refers to are private and are not published. The text mentions a Git tag that no longer exists: the version is identified by commit `81a0025`.
 
 Written on 2026-12-04, before the test series. It measures the login by the agent (option 8b) in a real store. It is a use case separate from shopping and is not part of `benchmark-v1`.
 

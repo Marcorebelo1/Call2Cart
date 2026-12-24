@@ -2,7 +2,7 @@
 
 [Português (original)](../../pt/results/BENCHMARK_V1.md) · [Results summary](../results.md)
 
-> English translation. The Portuguese version is the original record: its protocol was written before the results of the real stores were known. The controlled store has since moved from `backend/tests/fixtures/shop.py` to [`controlled_store/shop.py`](../../../controlled_store/shop.py), with the same code. Run identifiers (`use-cases-…`) refer to private logs that are not published.
+> English translation. The Portuguese version is the original record: its protocol was written before the results of the real stores were known. The controlled store has since moved from `backend/tests/fixtures/shop.py` to [`controlled_store/shop.py`](../../../controlled_store/shop.py), with the same code. Run identifiers (`use-cases-…`) refer to private logs that are not published. The text mentions a Git tag that no longer exists: the version is identified by commit `d186de8`.
 
 Written on 2026-12-01, while the runs were in progress and before the results of the real stores were known.
 

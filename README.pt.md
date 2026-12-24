@@ -78,7 +78,7 @@ mobile/            app para iPhone (Expo)
 controlled_store/  loja local usada nos testes e no benchmark
 ```
 
-Detalhes técnicos: [backend](backend/README.pt.md), [app móvel](mobile/README.pt.md) e [loja controlada](controlled_store/README.pt.md). O código usado nas medições está marcado com as tags `benchmark-v1` e `login-v1`.
+Detalhes técnicos: [backend](backend/README.pt.md), [app móvel](mobile/README.pt.md) e [loja controlada](controlled_store/README.pt.md). O código usado nas medições está nos commits `d186de8` (`benchmark-v1`, compras) e `81a0025` (`login-v1`, login).
 
 ## Limites
 
