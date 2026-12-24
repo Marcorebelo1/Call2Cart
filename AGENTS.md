@@ -2,7 +2,9 @@
 
 ## Trabalhar neste repositório
 
-Inspeciona `git status`, os ficheiros e os testes antes de alterar código. Implementa apenas a tarefa pedida, incrementalmente, preservando alterações locais. O [README](README.md) é a fonte dos comandos atuais e da estrutura de pastas. Relatórios em `backend/docs/history/`, `PHASE4_DELIVERY.md` e `mobile/tests/MOBILE_CODEX.md` são históricos, não instruções de arranque. Se este guia contradisser o pedido do utilizador, pergunta.
+Inspeciona `git status`, os ficheiros e os testes antes de alterar código. Implementa apenas a tarefa pedida, incrementalmente, preservando alterações locais. Se este guia contradisser o pedido do utilizador, pergunta.
+
+Documentação: visão geral em `docs/en` e `docs/pt` (manter as duas línguas iguais em conteúdo), instalação em `docs/*/setup.md`, detalhes técnicos em `backend/README*.md` e `mobile/README*.md`. Os registos em `docs/*/results/` são evidência: não alterar protocolos nem resultados.
 
 ## Arquitetura atual
 
@@ -21,7 +23,8 @@ iPhone Expo → HTTP → FastAPI (sessions/run.py)
 - `backend/mcp_server/`: servidor independente dos agentes, proxy stdio via FastMCP para o Playwright MCP oficial. `tools/cart_approval.py` é a única ferramenta própria; `middleware/` tem métricas e o bloqueio de checkout; `browser/` o perfil e a preparação manual; `launch.py` o comando comum.
 - `backend/speech/`: STT local Parakeet e Whisper; modelos locais ignorados em `.models/`.
 - Login pelo agente (caso de uso separado, fora dos benchmarks): `api/login_service.py` (processo próprio, só HTTPS, porta 8443), `agents/login/` (loop auxiliar, prompt próprio, valores em memória), `mcp_server/login/` (`login_fill`, `login_ask_person`, bloqueio de CAPTCHA), `login.toml`. No mobile, a secção "Login na loja" das Definições (`components/login-section.tsx`, credenciais em `expo-secure-store`). Não reutilizar estes módulos no fluxo das compras.
-- `backend/tests/`: `unit/`, `smoke/` (incluindo `use_cases.py`), `fixtures/` (loja fictícia), `support/`. Artefactos gerados ficam nas pastas ignoradas.
+- `backend/tests/`: `unit/`, `smoke/` (incluindo `use_cases.py`), `support/`. Artefactos gerados ficam nas pastas ignoradas.
+- `controlled_store/`: loja fictícia do benchmark (`shop.py`), variante com ataques (`malicious/`) e site de login fictício (`login/`), só com a biblioteca padrão. `backend/tests/__init__.py` põe a raiz do repositório no `sys.path` para a importar.
 
 ## Regras
 
@@ -37,7 +40,7 @@ iPhone Expo → HTTP → FastAPI (sessions/run.py)
 ## Segurança e limites
 
 - Sem checkout, pagamentos ou submissão de encomendas; o servidor MCP bloqueia-os por código. Alterações a um carrinho real precisam de aprovação explícita de cada operação (na app, ou no script de smoke que decide pela API).
-- Testes em lojas reais: o utilizador autorizou o Claude a correr `tests/smoke/use_cases.py` no Continente, no Auchan e no Pingo Doce, no perfil dedicado, cujos carrinhos são só de testes e podem ser esvaziados. O benchmark automático (aprovações automáticas, declaradas como tal) usa a versão congelada `benchmark-v1` (ver `backend/docs/history/BENCHMARK_V1.md`); o benchmark com human-in-the-loop é feito pelo utilizador na app.
+- Testes em lojas reais só com autorização explícita do utilizador, num perfil dedicado e com carrinhos só de testes. O benchmark automático (aprovações automáticas, declaradas como tal) usa a versão congelada `benchmark-v1` (ver `docs/pt/results/BENCHMARK_V1.md`); a série do login usa `login-v1` (ver `docs/pt/results/LOGIN_V1.md`).
 - Versão congelada: não alterar prompts, limites, loop ou servidor MCP para melhorar o resultado de um modelo; uma falha do modelo regista-se como limite. Só se corrigem erros do próprio sistema, depois de explicados ao utilizador e aceites por ele, numa nova versão (`benchmark-v2`) que fica identificada nos resultados.
 - Login manual no perfil dedicado, fora do repositório, ou pelo login pelo agente: credenciais só no cofre do iPhone, por HTTPS, em memória durante um login, escritas pelo servidor MCP sem passar pelo modelo. O agente nunca interage com CAPTCHA; a pessoa resolve-o. Passwords, cookies e credenciais de conta ficam fora do LLM, logs e Git. Preservar perfis, histórico, `.env`, `.venv` e modelos locais.
 - Token de acesso à API só no ambiente do backend e em memória no mobile; nunca em `EXPO_PUBLIC_*`, histórico ou prompts. Segredo interno de aprovação é temporário por tarefa e só vai ao MCP.
@@ -51,6 +54,6 @@ iPhone Expo → HTTP → FastAPI (sessions/run.py)
 
 Em `backend/`, começar por `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -q`. Se falhar/travar no Windows, identificar teste e recurso envolvidos; executar módulos isolados (`tests.unit.<módulo>`) para diagnóstico sem declarar sucesso da suite conjunta. Os smokes com Codex precisam do Codex CLI no `PATH`.
 
-Em `mobile/`: `node --test tests/*.test.cjs`, `npx tsc --noEmit`, `npm run lint` e `npx expo-doctor`. Seguir os smokes e exports do README quando a alteração afetar integração ou configuração.
+Em `mobile/`: `node --test tests/*.test.cjs`, `npx tsc --noEmit`, `npm run lint` e `npx expo-doctor`. Seguir os smokes de `backend/README.pt.md` quando a alteração afetar integração ou configuração.
 
 Antes da entrega, confirmar imports/pontos de entrada ativos, ausência de segredos/artefactos versionados e compatibilidade do histórico. Manter slug/scheme antigos enquanto necessários à compatibilidade, documentando qualquer alteração de identidade que afete dados ou deep links.

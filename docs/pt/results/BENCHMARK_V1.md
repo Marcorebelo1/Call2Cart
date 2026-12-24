@@ -1,5 +1,9 @@
 # Benchmark v1 — protocolo (definido antes dos resultados)
 
+[English translation](../../en/results/BENCHMARK_V1.md) · [Resumo dos resultados](../results.md)
+
+> Registo original. A loja fictícia passou depois de `backend/tests/fixtures/shop.py` para [`controlled_store/shop.py`](../../../controlled_store/shop.py), com o mesmo código. Os identificadores das corridas (`use-cases-…`) referem registos privados, que não são publicados.
+
 Escrito a 2026-12-01, com a execução a decorrer e antes de serem conhecidos os resultados das lojas reais.
 
 ## Versão
