@@ -81,7 +81,7 @@ For the login service: `CALL2CART_LOGIN_CERT`, `CALL2CART_LOGIN_KEY` and `CALL2C
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -q
 ```
 
-The unit tests use fake agents and local pages. On Windows, `test_codex_api` or `test_speech_api` may occasionally fail with `WinError 10053`, when a local connection is closed before the test reads the answer. Run them again to confirm. The smoke tests use real agents and a real browser:
+The unit tests use fake agents and local pages. The smoke tests use real agents and a real browser:
 
 ```powershell
 .\.venv\Scripts\python.exe -m tests.smoke.use_cases --model codex --store fixture --case all --playwright-cli PATH-TO-CLI.JS

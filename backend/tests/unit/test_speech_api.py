@@ -8,13 +8,12 @@ import unittest
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
 from api.main import app
 from speech.contract import MAX_AUDIO_BYTES, SpeechInputError, SpeechNotReady
 from speech.faster_whisper import transcribe
-from tests.support.http_server import local_server
+from tests.support.http_server import local_server, request_json
 
 
 class SpeechApiTests(unittest.TestCase):
@@ -41,13 +40,8 @@ class SpeechApiTests(unittest.TestCase):
 
     def request(self, audio=b"example-audio", *, token="test-local-token", content_type="audio/mp4",
                 path="/speech/transcribe"):
-        request = Request(self.base_url + path, data=audio,
-                          headers={"Content-Type": content_type, "Authorization": "Bearer " + token})
-        try:
-            with urlopen(request, timeout=5) as response:
-                return response.status, json.load(response)
-        except HTTPError as error:
-            return error.code, json.load(error)
+        return request_json(self.base_url + path, audio,
+                            {"Content-Type": content_type, "Authorization": "Bearer " + token})
 
     def test_returns_draft_without_calling_agent(self):
         status, body = self.request()

@@ -7,11 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 
 from api.main import app
-from tests.support.http_server import local_server
+from tests.support.http_server import local_server, request_json
 
 
 class FakeAdapter:
@@ -68,12 +66,7 @@ class CodexApiTests(unittest.TestCase):
         headers = {"Content-Type": "application/json"}
         if token:
             headers["Authorization"] = "Bearer " + self.token
-        request = Request(self.base + path, data=json.dumps(body).encode() if body is not None else None, headers=headers)
-        try:
-            with urlopen(request, timeout=5) as response:
-                return response.status, json.load(response)
-        except HTTPError as error:
-            return error.code, json.load(error)
+        return request_json(self.base + path, json.dumps(body).encode() if body is not None else None, headers)
 
     def poll(self, session_id):
         import time

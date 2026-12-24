@@ -83,5 +83,3 @@ Detalhes técnicos: [backend](backend/README.pt.md), [app móvel](mobile/README.
 ## Limites
 
 O Call2Cart é um protótipo de investigação para uso pessoal numa rede local de confiança. Não serve para compras sem supervisão. As lojas podem mudar as páginas, mostrar um CAPTCHA ou bloquear browsers automatizados, e o sistema não tenta contorná-los. Lê [Segurança](docs/pt/security.md) antes de usar uma conta real.
-
-A app mantém os identificadores internos `MechaniCall` e `mechanicall`, de um nome anterior do projeto, para que as instalações existentes continuem a funcionar.

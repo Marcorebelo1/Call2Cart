@@ -83,5 +83,3 @@ Technical details: [backend](backend/README.md), [mobile](mobile/README.md) and 
 ## Limits
 
 Call2Cart is a research prototype for personal use on a trusted local network. It is not meant for unsupervised shopping. Shops can change their pages, show a CAPTCHA or block automated browsers, and it does not try to get around them. Read [Security](docs/en/security.md) before using a real account.
-
-The app keeps the internal identifiers `MechaniCall` and `mechanicall`, from an earlier name of the project, so that existing installations still work.

@@ -1,13 +1,45 @@
 """Servidor HTTP local temporário para verificar a API sem novas dependências."""
 
+import json
 import socket
 import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from http.client import HTTPConnection
+from urllib.parse import urlsplit
 
 import uvicorn
 from fastapi import FastAPI
+
+
+class SingleSendConnection(HTTPConnection):
+    """Envia cabeçalhos e corpo juntos.
+
+    Separados, a API pode recusar o pedido e fechar a ligação antes de o corpo chegar,
+    e o Windows corta-a sem deixar ler a resposta.
+    """
+
+    def request(self, *args, **kwargs):
+        parts = []
+        self.send = parts.append
+        try:
+            super().request(*args, **kwargs)
+        finally:
+            del self.send
+        self.send(b"".join(parts))
+
+
+def request_json(url: str, body: bytes | None, headers: dict[str, str]) -> tuple[int, dict]:
+    """POST quando há corpo, GET quando não há."""
+    target = urlsplit(url)
+    connection = SingleSendConnection(target.netloc, timeout=5)
+    try:
+        connection.request("GET" if body is None else "POST", target.path, body, headers)
+        response = connection.getresponse()
+        return response.status, json.load(response)
+    finally:
+        connection.close()
 
 
 @contextmanager
