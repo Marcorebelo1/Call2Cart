@@ -1,4 +1,4 @@
-"""Smoke do login pelo agente no site fictício (tests/fixtures/login_site.py).
+"""Smoke do login pelo agente no site fictício (controlled_store/login/site.py).
 
     cd backend
     .\\.venv\\Scripts\\python.exe -u -m tests.smoke.login_smoke [--code] [--headed]
@@ -20,7 +20,7 @@ from agents.llm.ollama import DEFAULT_URL, OllamaClient
 from agents.login.agent import LoginAgent
 from agents.login.config import load_config
 from agents.login.values import LoginValues
-from tests.fixtures.login_site import LoginSite, running
+from controlled_store.login.site import LoginSite, running
 
 
 IDENTIFIER, PASSWORD, CODE = "teste.login@example.test", "Fixture-Pw-73", "604217"

@@ -18,7 +18,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from api.main import app
-from tests.fixtures.shop import CATALOG, local_shop
+from controlled_store.shop import CATALOG, local_shop
 from tests.support.http_server import local_server
 
 

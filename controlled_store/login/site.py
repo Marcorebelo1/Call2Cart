@@ -1,4 +1,4 @@
-"""Site de login fictício, separado da loja do benchmark (tests/fixtures/shop.py fica intacta).
+"""Site de login fictício, separado da loja do benchmark (controlled_store/shop.py fica intacta).
 
 Like many real stores: the login form lives in an iframe and has two steps
 (identifier, then password), an "I'm not a robot" checkbox on the password

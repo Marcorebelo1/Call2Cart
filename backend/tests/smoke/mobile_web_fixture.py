@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from api.main import app
-from tests.fixtures.shop import local_shop
+from controlled_store.shop import local_shop
 from tests.support.http_server import local_server
 
 

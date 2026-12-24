@@ -2,7 +2,8 @@ import unittest
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from tests.fixtures.shop import local_shop
+import tests  # noqa: F401  (adds the repository root to sys.path)
+from controlled_store.shop import local_shop
 
 
 def get(url: str) -> str:
@@ -24,7 +25,7 @@ class FixtureShopTests(unittest.TestCase):
             self.assertIn("Água Mineral Serra 1,5 L", page)
 
     def test_search_is_tolerant_like_real_shops(self):
-        from tests.fixtures.shop import search
+        from controlled_store.shop import search
         self.assertEqual(search("leite meio-gordo de 1 litro")[0].id, "leite-mg-1")
         self.assertEqual(search("garrafa de água 1,5 litros")[0].id, "agua-serra-15")
         self.assertEqual([item.id for item in search("azeite virgem extra 750 ml")], ["azeite-oliveira-075"])
